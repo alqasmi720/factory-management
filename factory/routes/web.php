@@ -3,6 +3,7 @@
 use App\Http\Controllers\FactoryController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\ImportController;
+use App\Http\Controllers\BackupController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/login','auth.login')->middleware('guest')->name('login');
@@ -18,6 +19,13 @@ Route::middleware('auth')->group(function(){
     Route::get('/documents/suppliers/{id}/statement',[DocumentController::class,'supplierStatement'])->middleware('role:Administrator / Owner,Manager,Accounts Staff')->name('documents.supplier-statement');
     Route::get('/documents/suppliers/{id}/statement.pdf',[DocumentController::class,'supplierStatementPdf'])->middleware('role:Administrator / Owner,Manager,Accounts Staff')->name('documents.supplier-statement-pdf');
     Route::get('/', [FactoryController::class, 'index']);
+    Route::get('/backup/download', [BackupController::class, 'download'])->middleware('role:Administrator / Owner')->name('backup.download');
+    Route::get('/backup/files/{filename}', [BackupController::class, 'downloadSaved'])->middleware('role:Administrator / Owner')->name('backup.saved-download');
+    Route::post('/backup/restore', [BackupController::class, 'restore'])->middleware('role:Administrator / Owner')->name('backup.restore');
+    Route::post('/employees', [FactoryController::class, 'saveEmployee'])->middleware('role:Administrator / Owner,Manager');
+    Route::post('/employees/{id}/attendance', [FactoryController::class, 'markAttendance'])->middleware('role:Administrator / Owner,Manager,Operational Staff');
+    Route::post('/employees/{id}/pay', [FactoryController::class, 'payEmployee'])->middleware('role:Administrator / Owner,Manager,Accounts Staff');
+    Route::post('/expenses', [FactoryController::class, 'saveExpense'])->middleware('role:Administrator / Owner,Manager,Accounts Staff');
     Route::post('/parties/{type}', [FactoryController::class, 'saveParty'])->middleware('role:Administrator / Owner,Manager');
     Route::post('/parties/{type}/{id}/archive',[FactoryController::class,'toggleParty'])->middleware('role:Administrator / Owner,Manager');
     Route::post('/orders', [FactoryController::class, 'saveOrder'])->middleware('role:Administrator / Owner,Manager');

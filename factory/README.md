@@ -30,7 +30,9 @@ Run `php artisan test`. The test suite uses the isolated in-memory SQLite connec
 
 ## Backup and restore
 
-Before business use, test backup restoration on a separate machine. For MySQL, make a scheduled encrypted dump outside the application directory and retain off-device copies. Example:
+Owners can open **Backup & restore** from the workspace sidebar. Download a complete `.sql` database backup to the computer. To restore, choose a backup file and type `RESTORE`; the current database is automatically saved on the server in `storage/app/private/backups/` before the upload is applied. Keep downloaded and automatic backups private because they contain business and customer information.
+
+The app supports this page with MySQL/MariaDB and file-based SQLite databases. For important production systems, continue to keep scheduled encrypted off-device backups as well. A manual MySQL example:
 
 ```sh
 mysqldump --single-transaction --host="$DB_HOST" --user="$DB_USERNAME" --password "$DB_DATABASE" > /secure/backup/factory-$(date +%F-%H%M).sql

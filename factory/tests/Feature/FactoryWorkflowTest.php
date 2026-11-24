@@ -45,6 +45,70 @@ class FactoryWorkflowTest extends TestCase
         $this->assertSame(0,bccomp('200.00',(string)DB::table('orders')->where('id',$order->id)->value('total'),2));
     }
 
+    public function test_order_form_can_create_a_customer_inline_even_when_no_customers_exist(): void
+    {
+        $this->actingAs(User::factory()->create(['role'=>'Administrator / Owner']));
+
+        $this->get('/?page_name=new-order')
+            ->assertOk()
+            ->assertSee('<button class="btn btn-primary w-100"><i class="bi bi-check2 me-1"></i>Save order</button>', false);
+
+        $this->post('/orders',[
+            'new_customer'=>['name'=>'Walk-in Customer','business_name'=>'Walk-in Business','phone'=>'03001234567'],
+            'items'=>[['product_type'=>'Shipping carton','unit'=>'mm','quantity'=>2,'unit_price'=>'50.00']],
+        ])->assertRedirect('/?page_name=order&id=1');
+
+        $customer=DB::table('customers')->where('name','Walk-in Customer')->first();
+        $this->assertNotNull($customer);
+        $this->assertSame('CUS-0001',$customer->code);
+        $this->assertDatabaseHas('orders',['customer_id'=>$customer->id,'total'=>'100.00']);
+        $this->assertDatabaseHas('audit_logs',['action'=>'created','record_type'=>'customer']);
+    }
+
+    public function test_dashboard_order_kpis_link_to_the_matching_order_lists(): void
+    {
+        $this->actingAs(User::factory()->create(['role'=>'Administrator / Owner']));
+        $customer=DB::table('customers')->insertGetId([
+            'code'=>'CUS-0001','name'=>'KPI Customer','active'=>true,'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        foreach ([
+            ['ORD-TODAY-1','Pending',now()],
+            ['ORD-TODAY-2','Ready for Delivery',now()],
+            ['ORD-TODAY-3','Delivered',now()],
+            ['ORD-YESTERDAY','In Production',today()->subDay()],
+        ] as [$number,$status,$orderedAt]) {
+            DB::table('orders')->insert([
+                'number'=>$number,'customer_id'=>$customer,'ordered_at'=>$orderedAt,'status'=>$status,
+                'delivery_status'=>'Pending','total'=>'100.00','created_at'=>now(),'updated_at'=>now(),
+            ]);
+        }
+
+        $today=today()->toDateString();
+        $this->get('/?page_name=dashboard')
+            ->assertOk()
+            ->assertSee('FactoryOS')
+            ->assertSee('Welcome back')
+            ->assertSee('Factory at a glance')
+            ->assertSee('Pending supplier & order invoices',false)
+            ->assertSee('Overdue shipments & critical alerts',false)
+            ->assertSee('Order value overview')
+            ->assertSee('Order status distribution')
+            ->assertDontSee('Active Machinery')
+            ->assertDontSee('Raw Materials')
+            ->assertSee('href="/?page_name=orders&amp;from='.$today.'&amp;to='.$today.'"',false)
+            ->assertSee('href="/?page_name=orders&amp;active=1"',false);
+
+        $this->get('/?page_name=dashboard&chart_period=weekly')
+            ->assertOk()->assertSee('href="/?page_name=dashboard&chart_period=weekly"',false);
+        $this->get('/?page_name=dashboard&chart_period=yearly')->assertNotFound();
+        $this->get('/?page_name=orders&from='.$today.'&to='.$today)
+            ->assertOk()->assertSee('ORD-TODAY-1')->assertSee('ORD-TODAY-2')->assertSee('ORD-TODAY-3')
+            ->assertDontSee('ORD-YESTERDAY');
+        $this->get('/?page_name=orders&active=1')
+            ->assertOk()->assertSee('ORD-TODAY-1')->assertSee('ORD-TODAY-2')
+            ->assertSee('ORD-YESTERDAY')->assertDontSee('ORD-TODAY-3');
+    }
+
     public function test_operational_staff_cannot_record_financial_transactions(): void
     {
         $this->actingAs(User::factory()->create(['role'=>'Operational Staff']));
@@ -54,6 +118,29 @@ class FactoryWorkflowTest extends TestCase
     public function test_guest_is_sent_to_staff_login(): void
     {
         $this->get('/')->assertRedirect('/login');
+    }
+
+    public function test_owner_can_download_database_backup_and_staff_cannot_open_backup_page(): void
+    {
+        $owner = User::factory()->create(['role'=>'Administrator / Owner']);
+        $this->actingAs($owner)->get('/?page_name=backup')->assertOk()->assertSee('Download a backup');
+        $download = $this->get('/backup/download')->assertOk()->assertHeader('content-type','application/sql; charset=UTF-8');
+        $this->assertStringContainsString('Factory database backup', $download->getContent());
+        $this->actingAs(User::factory()->create(['role'=>'Manager']))->get('/?page_name=backup')->assertForbidden();
+        $this->get('/backup/download')->assertForbidden();
+    }
+
+    public function test_owner_can_restore_a_backup_and_a_safety_copy_is_saved_first(): void
+    {
+        $owner = User::factory()->create(['role'=>'Administrator / Owner']);
+        $service = app(\App\Services\DatabaseBackupService::class);
+        $backup = $service->create();
+        $file = UploadedFile::fake()->createWithContent('factory-backup.sql', $backup['content']);
+        $this->actingAs($owner)->post('/backup/restore',['backup_file'=>$file,'confirmation'=>'RESTORE'])->assertRedirect('/?page_name=backup');
+        $this->assertDatabaseHas('users',['id'=>$owner->id]);
+        $this->assertNotEmpty(\Illuminate\Support\Facades\Storage::disk('local')->files('backups'));
+        $this->assertStringContainsString('source factory-backup.sql', \Illuminate\Support\Facades\Storage::disk('local')->get('backups/restore-history.log'));
+        $this->assertNotEmpty(\Illuminate\Support\Facades\Storage::disk('local')->files('backups'));
     }
 
     public function test_one_payment_can_be_allocated_across_two_orders(): void
