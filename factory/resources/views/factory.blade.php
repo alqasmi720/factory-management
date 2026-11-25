@@ -10,11 +10,16 @@
 ['Production',[['orders','Orders','bi-receipt'],['production','Production','bi-gear']]],
 ['Customers & suppliers',[['customers','Customers','bi-people'],['suppliers','Suppliers','bi-truck']]],
 ['Finance',[['purchases','Purchases','bi-bag'],['transactions','Payments','bi-cash-coin'],['expenses','Expenses','bi-wallet2'],['reports','Reports','bi-bar-chart']]],
-['People',[['employees','Employees & attendance','bi-person-badge']]],
+['People',[
+    ['employees','Employees','bi-people'],
+    ['attendance','Attendance','bi-calendar-check'],
+    ['payroll','Payroll','bi-cash-stack'],
+    ['departments','Departments','bi-diagram-3'],
+]],
 ['Administration',[['audit','Audit history','bi-clock-history'],['imports','Opening balances / Import','bi-upload'],['backup','Backup & restore','bi-database-down'],['users','User Management','bi-person-gear'],['settings','Settings','bi-sliders']]],
 ])
-@php($activeNav=match(true){in_array($page,['new-order','edit-order','order'])=>'orders',in_array($page,['customer','new-customer'])=>'customers',in_array($page,['supplier','new-supplier'])=>'suppliers',in_array($page,['new-purchase'])=>'purchases',default=>$page})
-@foreach($navGroups as [$group,$links])<div class="nav-label">{{$group}}</div>@foreach($links as [$key,$label,$icon])@if((!in_array($key,['users','settings','audit','imports','backup']) || auth()->user()->role==='Administrator / Owner') && (!in_array($key,['reports','transactions','purchases','expenses','customers','suppliers']) || auth()->user()->role!=='Operational Staff'))<a class="side-link {{ $activeNav===$key?'active':'' }}" href="/?page_name={{$key}}"><i class="bi {{$icon}}"></i><span>{{$label}}</span>@if($key==='orders' && $sidebarActiveOrders)<span class="nav-badge">{{$sidebarActiveOrders}}</span>@elseif($key==='transactions' && $sidebarPaymentCount)<span class="nav-badge nav-badge-amber">{{$sidebarPaymentCount}}</span>@endif</a>@endif @endforeach @endforeach
+@php($activeNav=match(true){in_array($page,['new-order','edit-order','order'])=>'orders',in_array($page,['customer','new-customer'])=>'customers',in_array($page,['supplier','new-supplier'])=>'suppliers',in_array($page,['new-purchase'])=>'purchases',in_array($page,['employee'])=>'employees',default=>$page})
+@foreach($navGroups as [$group,$links])<div class="nav-label">{{$group}}</div>@foreach($links as [$key,$label,$icon])@if((!in_array($key,['users','settings','audit','imports','backup']) || auth()->user()->role==='Administrator / Owner') && (!in_array($key,['reports','transactions','purchases','expenses','customers','suppliers','departments','payroll']) || auth()->user()->role!=='Operational Staff') && (!in_array($key,['departments']) || auth()->user()->role!=='Accounts Staff'))<a class="side-link {{ $activeNav===$key?'active':'' }}" href="/?page_name={{$key}}"><i class="bi {{$icon}}"></i><span>{{$label}}</span>@if($key==='orders' && $sidebarActiveOrders)<span class="nav-badge">{{$sidebarActiveOrders}}</span>@elseif($key==='transactions' && $sidebarPaymentCount)<span class="nav-badge nav-badge-amber">{{$sidebarPaymentCount}}</span>@endif</a>@endif @endforeach @endforeach
 @include('factory-theme')
 <div class="side-foot"><div class="d-flex align-items-center gap-2"><span class="brandmark" style="width:32px;height:32px;font-size:12px">{{strtoupper(substr(auth()->user()->name,0,1))}}</span><span class="flex-grow-1"><strong class="d-block" style="color:var(--ink)">{{auth()->user()->name}}</strong><span>{{auth()->user()->role}}</span></span><form method="post" action="/logout">@csrf<button class="btn btn-sm btn-light" aria-label="Sign out"><i class="bi bi-box-arrow-right"></i></button></form></div></div></aside>
 <a class="skip-link" href="#main-content">Skip to content</a><main class="main" id="main-content"><header class="topbar"><div class="topbar-left"><button class="btn btn-light mobile-toggle" onclick="document.getElementById('sidebar').classList.toggle('show')" aria-label="Toggle navigation" aria-expanded="false"><i class="bi bi-list"></i></button><div class="breadcrumb"><i class="bi bi-house-door"></i><span>Home</span><i class="bi bi-chevron-right"></i><span>{{ucfirst(str_replace('-',' ',$page))}}</span><i class="bi bi-chevron-right"></i><strong>Overview</strong></div></div><div class="topbar-actions"><form method="get" action="/" class="global-search" role="search"><input type="hidden" name="page_name" value="search"><label class="visually-hidden" for="globalSearch">Search customers, suppliers, or orders</label><i class="bi bi-search search-icon" aria-hidden="true"></i><input id="globalSearch" name="search" value="{{$page==='search'?request('search'):''}}" placeholder="Search..." autocomplete="off"><kbd>⌘ K</kbd><button class="visually-hidden" aria-label="Search">Search</button></form><div class="header-actions"><a class="icon-button notification-button" href="/?page_name=orders&active=1" aria-label="Active orders and alerts"><i class="bi bi-bell"></i>@if($sidebarOverdueOrders)<span class="notification-dot">{{$sidebarOverdueOrders}}</span>@endif</a><button type="button" class="icon-button" id="themeToggle" aria-label="Toggle dark mode"><i class="bi bi-moon-stars"></i></button><div class="dropdown"><button class="profile-pill dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><span class="profile-avatar">{{strtoupper(substr(auth()->user()->name,0,1))}}</span><span class="profile-copy"><strong>{{auth()->user()->name}}</strong><small>{{auth()->user()->role}}</small></span></button><div class="dropdown-menu dropdown-menu-end profile-menu"><div class="px-3 py-2"><strong class="d-block">{{auth()->user()->name}}</strong><small class="text-secondary">{{auth()->user()->role}}</small></div><div class="dropdown-divider"></div><form method="post" action="/logout" class="px-3 pb-2">@csrf<button class="btn btn-outline-secondary w-100">Sign out</button></form></div></div></div></div></header>
@@ -26,6 +31,14 @@
     @include('pages.search')
 @elseif($page==='employees')
     @include('pages.employees')
+@elseif($page==='employee')
+    @include('pages.employee')
+@elseif($page==='attendance')
+    @include('pages.attendance')
+@elseif($page==='payroll')
+    @include('pages.payroll')
+@elseif($page==='departments')
+    @include('pages.departments')
 @elseif($page==='expenses')
     @include('pages.expenses')
 @elseif($page==='backup')

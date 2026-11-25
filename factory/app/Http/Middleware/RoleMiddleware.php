@@ -10,7 +10,7 @@ class RoleMiddleware
 {
     public function handle(Request $request, Closure $next, string ...$roles): Response
     {
-        abort_unless($request->user() && in_array($request->user()->role,$roles,true),403);
+        abort_unless($request->user() && $request->user()->active && in_array($request->user()->role, $roles, true), 403, 'Your staff account is inactive or unauthorized.');
         return $next($request);
     }
 }

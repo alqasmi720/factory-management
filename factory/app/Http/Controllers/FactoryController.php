@@ -12,8 +12,10 @@ class FactoryController extends Controller
 {
     public function index(Request $request)
     {
+        abort_unless($request->user() && $request->user()->active, 403, 'Your staff account is inactive.');
         $page = $request->query('page_name', 'dashboard');
-        if ($request->user()->role==='Operational Staff' && in_array($page,['customers','customer','suppliers','supplier','reports','transactions','audit','settings','users','imports','expenses'])) abort(403);
+        if ($request->user()->role==='Operational Staff' && in_array($page,['customers','customer','suppliers','supplier','reports','transactions','audit','settings','users','imports','expenses','departments','payroll'])) abort(403);
+        if ($request->user()->role==='Accounts Staff' && in_array($page,['departments','users','settings','audit','imports','backup'])) abort(403);
         if (in_array($page,['users','settings']) && $request->user()->role !== 'Administrator / Owner') abort(403);
         if (in_array($page,['reports','transactions']) && $request->user()->role === 'Operational Staff') abort(403);
         $data = [
@@ -111,9 +113,42 @@ class FactoryController extends Controller
             ]);
         } elseif ($page === 'customers') {
             $q = DB::table('customers')->when($request->search, fn($b,$s)=>$b->where(fn($x)=>$x->where('name','like',"%$s%")->orWhere('business_name','like',"%$s%")->orWhere('phone','like',"%$s%")->orWhere('code','like',"%$s%")))->orderBy('name');
-            $data['rows'] = $q->paginate(12)->withQueryString();
+            $rows = $q->paginate(12)->withQueryString();
+            $customerIds = collect($rows->items())->pluck('id')->all();
+            $orderStats = DB::table('orders')->whereIn('customer_id', $customerIds)->select('customer_id', DB::raw('count(*) as count'), DB::raw('coalesce(sum(total),0) as total'))->groupBy('customer_id')->get()->keyBy('customer_id');
+            $chargesStats = DB::table('orders')->whereIn('customer_id', $customerIds)->whereNotIn('status', ['Cancelled'])->select('customer_id', DB::raw('coalesce(sum(total),0) as charges'))->groupBy('customer_id')->get()->keyBy('customer_id');
+            $paymentStats = DB::table('customer_payments')->whereIn('customer_id', $customerIds)->whereNull('voided_at')->select('customer_id', DB::raw('coalesce(sum(amount),0) as paid'))->groupBy('customer_id')->get()->keyBy('customer_id');
+            $rowStats = [];
+            foreach ($rows->items() as $r) {
+                $count = (int)($orderStats->get($r->id)?->count ?? 0);
+                $total = (string)($orderStats->get($r->id)?->total ?? '0.00');
+                $charges = (string)($chargesStats->get($r->id)?->charges ?? '0.00');
+                $paid = (string)($paymentStats->get($r->id)?->paid ?? '0.00');
+                $opening = (string)($r->opening_balance ?? '0.00');
+                $balance = bcsub(bcadd($opening, $charges, 2), $paid, 2);
+                $rowStats[$r->id] = ['count'=>$count, 'total'=>$total, 'paid'=>$paid, 'balance'=>$balance];
+            }
+            $data['rows'] = $rows;
+            $data['rowStats'] = $rowStats;
         } elseif ($page === 'suppliers') {
-            $q = DB::table('suppliers')->when($request->search, fn($b,$s)=>$b->where(fn($x)=>$x->where('name','like',"%$s%")->orWhere('business_name','like',"%$s%")->orWhere('phone','like',"%$s%")->orWhere('code','like',"%$s%")))->orderBy('name'); $data['rows'] = $q->paginate(12)->withQueryString();
+            $q = DB::table('suppliers')->when($request->search, fn($b,$s)=>$b->where(fn($x)=>$x->where('name','like',"%$s%")->orWhere('business_name','like',"%$s%")->orWhere('phone','like',"%$s%")->orWhere('code','like',"%$s%")))->orderBy('name');
+            $rows = $q->paginate(12)->withQueryString();
+            $supplierIds = collect($rows->items())->pluck('id')->all();
+            $purchaseStats = DB::table('purchases')->whereIn('supplier_id', $supplierIds)->select('supplier_id', DB::raw('count(*) as count'), DB::raw('coalesce(sum(total),0) as total'))->groupBy('supplier_id')->get()->keyBy('supplier_id');
+            $openStats = DB::table('purchases')->whereIn('supplier_id', $supplierIds)->where('status', 'Open')->select('supplier_id', DB::raw('coalesce(sum(total),0) as charges'))->groupBy('supplier_id')->get()->keyBy('supplier_id');
+            $paymentStats = DB::table('supplier_payments')->whereIn('supplier_id', $supplierIds)->whereNull('voided_at')->select('supplier_id', DB::raw('coalesce(sum(amount),0) as paid'))->groupBy('supplier_id')->get()->keyBy('supplier_id');
+            $rowStats = [];
+            foreach ($rows->items() as $r) {
+                $count = (int)($purchaseStats->get($r->id)?->count ?? 0);
+                $total = (string)($purchaseStats->get($r->id)?->total ?? '0.00');
+                $charges = (string)($openStats->get($r->id)?->charges ?? '0.00');
+                $paid = (string)($paymentStats->get($r->id)?->paid ?? '0.00');
+                $opening = (string)($r->opening_balance ?? '0.00');
+                $balance = bcsub(bcadd($opening, $charges, 2), $paid, 2);
+                $rowStats[$r->id] = ['count'=>$count, 'total'=>$total, 'paid'=>$paid, 'balance'=>$balance];
+            }
+            $data['rows'] = $rows;
+            $data['rowStats'] = $rowStats;
         } elseif ($page === 'orders') {
             $q = DB::table('orders')->join('customers','customers.id','=','orders.customer_id')->select('orders.*','customers.name as customer')
                 ->when($request->search,fn($b,$s)=>$b->where(fn($x)=>$x->where('number','like',"%$s%" )->orWhere('customers.name','like',"%$s%")))
@@ -149,10 +184,194 @@ class FactoryController extends Controller
             $data['record']=DB::table('suppliers')->where('id',$request->id)->first() ?? abort(404); $data['purchases']=DB::table('purchases')->where('supplier_id',$request->id)->latest('purchased_at')->get(); $data['payments']=DB::table('supplier_payments')->leftJoin('supplier_payment_allocations','supplier_payment_allocations.supplier_payment_id','=','supplier_payments.id')->leftJoin('purchases','purchases.id','=','supplier_payment_allocations.purchase_id')->select('supplier_payments.*','purchases.number as purchase_number','supplier_payment_allocations.amount as allocated_amount')->where('supplier_payments.supplier_id',$request->id)->whereNull('supplier_payments.voided_at')->latest('paid_at')->get();
         } elseif ($page === 'new-order' || $page === 'edit-order') { $data['customersList']=DB::table('customers')->where('active',1)->orderBy('name')->get(); $data['editing']=$page==='edit-order'; $data['selectedCustomer']=$request->customer_id; if($page==='edit-order'){ $data['record']=DB::table('orders')->where('id',$request->id)->first() ?? abort(404); abort_unless($data['record']->status==='Pending',403,'Orders may only be edited before production begins.'); $data['selectedCustomer']=$data['record']->customer_id; $data['editItems']=DB::table('order_items')->where('order_id',$request->id)->get(); } }
         elseif ($page === 'employees') {
-            $data['employees'] = DB::table('employees')->where('active',true)->orderBy('name')->get();
-            $data['attendance'] = DB::table('employee_attendance')->whereDate('work_date',today())->get()->keyBy('employee_id');
+            $search = trim((string)$request->query('search', ''));
+            $deptFilter = $request->query('department_id');
+            $statusFilter = $request->query('status', 'all');
+
+            $empQuery = \App\Models\Employee::with('department')
+                ->when($search !== '', function($q) use ($search) {
+                    $q->where(function($w) use ($search) {
+                        $w->where('name', 'like', "%{$search}%")
+                          ->orWhere('employee_code', 'like', "%{$search}%")
+                          ->orWhere('phone', 'like', "%{$search}%")
+                          ->orWhere('position', 'like', "%{$search}%");
+                    });
+                })
+                ->when($deptFilter, fn($q, $d) => $q->where('department_id', $d))
+                ->when($statusFilter !== 'all', fn($q) => $q->where('status', $statusFilter))
+                ->orderBy('name');
+
+            $data['employees'] = $empQuery->paginate(12)->withQueryString();
+            $data['departments'] = \App\Models\Department::orderBy('name')->get();
+            $data['attendance'] = \App\Models\EmployeeAttendance::whereDate('work_date', today())->get()->keyBy('employee_id');
+
+            // Dashboard KPI metrics
+            $data['totalEmployees'] = \App\Models\Employee::count();
+            $data['activeEmployees'] = \App\Models\Employee::where('status', 'active')->count();
+            $data['inactiveEmployees'] = \App\Models\Employee::where('status', 'inactive')->count();
+            $data['presentToday'] = \App\Models\EmployeeAttendance::whereDate('work_date', today())->where('status', 'Present')->count();
+            $data['absentToday'] = \App\Models\EmployeeAttendance::whereDate('work_date', today())->where('status', 'Absent')->count();
+            $markedCount = \App\Models\EmployeeAttendance::whereDate('work_date', today())->distinct('employee_id')->count('employee_id');
+            $data['notMarkedToday'] = max(0, $data['activeEmployees'] - $markedCount);
+
+            $data['currentWeekPayroll'] = (float)\App\Models\Payroll::where('payment_status', 'Paid')
+                ->whereDate('paid_at', '>=', now()->startOfWeek())
+                ->whereDate('paid_at', '<=', now()->endOfWeek())
+                ->sum('net_pay') + (float)DB::table('employee_payments')
+                ->whereDate('paid_at', '>=', now()->startOfWeek())
+                ->whereDate('paid_at', '<=', now()->endOfWeek())
+                ->whereNotExists(function($q) {
+                    $q->select(DB::raw(1))->from('payrolls')->whereColumn('payrolls.employee_id', 'employee_payments.employee_id')->whereDate('payrolls.paid_at', 'employee_payments.paid_at');
+                })->sum('amount');
+
+            $data['currentMonthPayroll'] = (float)\App\Models\Payroll::where('payment_status', 'Paid')
+                ->whereDate('paid_at', '>=', now()->startOfMonth())
+                ->whereDate('paid_at', '<=', now()->endOfMonth())
+                ->sum('net_pay') + (float)DB::table('employee_payments')
+                ->whereDate('paid_at', '>=', now()->startOfMonth())
+                ->whereDate('paid_at', '<=', now()->endOfMonth())
+                ->whereNotExists(function($q) {
+                    $q->select(DB::raw(1))->from('payrolls')->whereColumn('payrolls.employee_id', 'employee_payments.employee_id')->whereDate('payrolls.paid_at', 'employee_payments.paid_at');
+                })->sum('amount');
+
             $data['employeePayments'] = DB::table('employee_payments')->join('employees','employees.id','=','employee_payments.employee_id')->select('employee_payments.*','employees.name as employee')->whereDate('paid_at','>=',now()->startOfWeek())->whereDate('paid_at','<=',now()->endOfWeek())->latest('paid_at')->limit(30)->get();
-            $data['paidThisWeek'] = DB::table('employee_payments')->whereDate('paid_at','>=',now()->startOfWeek())->whereDate('paid_at','<=',now()->endOfWeek())->sum('amount');
+            $data['paidThisWeek'] = $data['currentWeekPayroll'];
+
+            $nextId = (int)DB::table('employees')->max('id') + 1;
+            $data['nextEmployeeCode'] = 'EMP-' . str_pad((string)$nextId, 4, '0', STR_PAD_LEFT);
+        }
+        elseif ($page === 'employee') {
+            $id = $request->query('id');
+            $employee = \App\Models\Employee::with('department')->where('id', $id)->first() ?? abort(404);
+            $tab = $request->query('tab', 'overview');
+            $data['employee'] = $employee;
+            $data['tab'] = $tab;
+            $data['departments'] = \App\Models\Department::orderBy('name')->get();
+
+            if ($tab === 'attendance') {
+                $monthStr = $request->query('month', now()->format('Y-m'));
+                $monthDate = \Carbon\Carbon::createFromFormat('Y-m', $monthStr)->startOfMonth();
+                $monthStart = $monthDate->copy()->startOfMonth();
+                $monthEnd = $monthDate->copy()->endOfMonth();
+
+                $attendances = \App\Models\EmployeeAttendance::where('employee_id', $employee->id)
+                    ->whereDate('work_date', '>=', $monthStart->toDateString())
+                    ->whereDate('work_date', '<=', $monthEnd->toDateString())
+                    ->orderBy('work_date')
+                    ->get()
+                    ->keyBy(fn($r) => $r->work_date->toDateString());
+
+                $data['selectedMonth'] = $monthStr;
+                $data['monthLabel'] = $monthDate->format('F Y');
+                $data['prevMonth'] = $monthDate->copy()->subMonth()->format('Y-m');
+                $data['nextMonth'] = $monthDate->copy()->addMonth()->format('Y-m');
+                $data['monthAttendances'] = $attendances;
+
+                $data['monthWorkingDays'] = $monthStart->diffInDays($monthEnd->copy()->min(today())) + 1;
+                $data['monthPresentDays'] = $attendances->where('status', 'Present')->count();
+                $data['monthAbsentDays'] = $attendances->where('status', 'Absent')->count();
+                $data['monthTotalHours'] = (float)$attendances->sum('working_hours');
+            } elseif ($tab === 'payroll') {
+                $data['employeePayrolls'] = \App\Models\Payroll::with('payslip')
+                    ->where('employee_id', $employee->id)
+                    ->latest('period_start')
+                    ->get();
+                $data['totalPaidToEmployee'] = $data['employeePayrolls']->where('payment_status', 'Paid')->sum('net_pay');
+                $data['totalPendingPayroll'] = $data['employeePayrolls']->where('payment_status', 'Unpaid')->sum('net_pay');
+            } elseif ($tab === 'history') {
+                $data['historyTimeline'] = \App\Models\EmployeeHistory::with('user')
+                    ->where('employee_id', $employee->id)
+                    ->latest('created_at')
+                    ->get();
+            }
+        }
+        elseif ($page === 'attendance') {
+            $date = $request->query('date', today()->toDateString());
+            $viewMode = $request->query('view', 'daily');
+            $deptFilter = $request->query('department_id');
+            $search = trim((string)$request->query('search', ''));
+
+            $data['selectedDate'] = $date;
+            $data['viewMode'] = $viewMode;
+            $data['departments'] = \App\Models\Department::orderBy('name')->get();
+            $data['attendanceMethod'] = DB::table('business_settings')->where('key', 'attendance_method')->value('value') ?: 'check_in_out';
+            $data['standardHours'] = DB::table('business_settings')->where('key', 'standard_working_hours')->value('value') ?: '9';
+
+            if ($viewMode === 'daily') {
+                $empQuery = \App\Models\Employee::with('department')
+                    ->where('status', 'active')
+                    ->when($deptFilter, fn($q, $d) => $q->where('department_id', $d))
+                    ->when($search !== '', fn($q) => $q->where(fn($w) => $w->where('name', 'like', "%{$search}%")->orWhere('employee_code', 'like', "%{$search}%")))
+                    ->orderBy('name');
+
+                $data['dailyEmployees'] = $empQuery->get();
+                $data['dateAttendances'] = \App\Models\EmployeeAttendance::whereDate('work_date', $date)->get()->keyBy('employee_id');
+
+                $data['dailyTotalActive'] = \App\Models\Employee::where('status', 'active')->count();
+                $data['dailyPresent'] = $data['dateAttendances']->where('status', 'Present')->count();
+                $data['dailyAbsent'] = $data['dateAttendances']->where('status', 'Absent')->count();
+                $data['dailyCheckedIn'] = $data['dateAttendances']->filter(fn($a) => $a->checked_in_at && !$a->checked_out_at)->count();
+                $data['dailyNotMarked'] = max(0, $data['dailyEmployees']->count() - $data['dateAttendances']->count());
+            } else {
+                $month = $request->query('month', now()->format('Y-m'));
+                $empId = $request->query('employee_id');
+                $status = $request->query('status');
+
+                $histQuery = \App\Models\EmployeeAttendance::with(['employee.department', 'recordedBy'])
+                    ->when($month, function($q, $m) {
+                        $start = \Carbon\Carbon::createFromFormat('Y-m', $m)->startOfMonth()->toDateString();
+                        $end = \Carbon\Carbon::createFromFormat('Y-m', $m)->endOfMonth()->toDateString();
+                        $q->whereDate('work_date', '>=', $start)->whereDate('work_date', '<=', $end);
+                    })
+                    ->when($empId, fn($q, $id) => $q->where('employee_id', $id))
+                    ->when($status, fn($q, $st) => $q->where('status', $st))
+                    ->when($deptFilter, function($q, $d) {
+                        $q->whereHas('employee', fn($w) => $w->where('department_id', $d));
+                    })
+                    ->latest('work_date');
+
+                $data['historyRecords'] = $histQuery->paginate(25)->withQueryString();
+                $data['allEmployeesList'] = \App\Models\Employee::orderBy('name')->get();
+                $data['historyMonth'] = $month;
+            }
+        }
+        elseif ($page === 'payroll') {
+            abort_unless($request->user()->role !== 'Operational Staff', 403);
+            $periodType = $request->query('period_type');
+            $status = $request->query('payment_status');
+            $empFilter = $request->query('employee_id');
+            $deptFilter = $request->query('department_id');
+
+            $payrollQuery = \App\Models\Payroll::with(['employee.department', 'payslip', 'paidBy'])
+                ->when($periodType, fn($q, $pt) => $q->where('period_type', $pt))
+                ->when($status, fn($q, $st) => $q->where('payment_status', $st))
+                ->when($empFilter, fn($q, $eid) => $q->where('employee_id', $eid))
+                ->when($deptFilter, function($q, $did) {
+                    $q->whereHas('employee', fn($w) => $w->where('department_id', $did));
+                })
+                ->latest('period_start');
+
+            $data['payrolls'] = $payrollQuery->paginate(15)->withQueryString();
+            $data['departments'] = \App\Models\Department::orderBy('name')->get();
+            $data['activeEmployees'] = \App\Models\Employee::where('status', 'active')->orderBy('name')->get();
+
+            $data['currentWeekTotal'] = (float)\App\Models\Payroll::where('payment_status', 'Paid')
+                ->whereDate('paid_at', '>=', now()->startOfWeek())
+                ->whereDate('paid_at', '<=', now()->endOfWeek())
+                ->sum('net_pay');
+
+            $data['currentMonthTotal'] = (float)\App\Models\Payroll::where('payment_status', 'Paid')
+                ->whereDate('paid_at', '>=', now()->startOfMonth())
+                ->whereDate('paid_at', '<=', now()->endOfMonth())
+                ->sum('net_pay');
+
+            $data['pendingUnpaidTotal'] = (float)\App\Models\Payroll::where('payment_status', 'Unpaid')->sum('net_pay');
+            $data['totalPaidOverall'] = (float)\App\Models\Payroll::where('payment_status', 'Paid')->sum('net_pay');
+        }
+        elseif ($page === 'departments') {
+            abort_unless($request->user()->role !== 'Operational Staff', 403);
+            $data['departments'] = \App\Models\Department::withCount('employees')->orderBy('name')->get();
+            $data['unassignedCount'] = \App\Models\Employee::whereNull('department_id')->count();
         } elseif ($page === 'expenses') {
             abort_unless($request->user()->role!=='Operational Staff',403);
             $period = $request->query('period','daily'); abort_unless(in_array($period,['daily','weekly','monthly'],true),404);
@@ -178,7 +397,31 @@ class FactoryController extends Controller
         elseif ($page === 'settings') { abort_unless($request->user()->role==='Administrator / Owner',403); $data['settings']=DB::table('business_settings')->orderBy('key')->get(); }
         elseif ($page === 'audit') { abort_unless($request->user()->role==='Administrator / Owner',403); $data['logs']=DB::table('audit_logs')->leftJoin('users','users.id','=','audit_logs.user_id')->select('audit_logs.*','users.name as actor')->latest('audit_logs.created_at')->paginate(30); }
         elseif ($page === 'imports') { abort_unless($request->user()->role==='Administrator / Owner',403); $type=$request->query('type','customer'); abort_unless(in_array($type,['customer','supplier']),404); $data['importType']=$type; $data['importPreview']=$request->session()->get('factory_import_'.$type); }
-        elseif ($page === 'reports') { $data['ordersByStatus']=DB::table('orders')->select('status',DB::raw('count(*) as count'),DB::raw('sum(total) as total'))->groupBy('status')->get(); $data['customerBalances']=DB::table('customers')->select('customers.*')->orderBy('name')->get(); $data['supplierBalances']=DB::table('suppliers')->select('suppliers.*')->orderBy('name')->get(); $data['customerPayments']=DB::table('customer_payments')->whereNull('voided_at')->latest('paid_at')->limit(100)->get(); $data['supplierPayments']=DB::table('supplier_payments')->whereNull('voided_at')->latest('paid_at')->limit(100)->get(); }
+        elseif ($page === 'reports') {
+            $data['ordersByStatus'] = DB::table('orders')->select('status', DB::raw('count(*) as count'), DB::raw('sum(total) as total'))->groupBy('status')->get();
+            $customers = DB::table('customers')->select('id', 'name', 'opening_balance')->orderBy('name')->get();
+            $custOrders = DB::table('orders')->whereNotIn('status', ['Cancelled'])->select('customer_id', DB::raw('coalesce(sum(total),0) as billed'))->groupBy('customer_id')->pluck('billed', 'customer_id');
+            $custPayments = DB::table('customer_payments')->whereNull('voided_at')->select('customer_id', DB::raw('coalesce(sum(amount),0) as paid'))->groupBy('customer_id')->pluck('paid', 'customer_id');
+            $data['customerBalances'] = $customers->map(function($c) use ($custOrders, $custPayments) {
+                $billed = bcadd((string)($c->opening_balance ?? '0.00'), (string)($custOrders[$c->id] ?? '0.00'), 2);
+                $paid = (string)($custPayments[$c->id] ?? '0.00');
+                $balance = bcsub($billed, $paid, 2);
+                return (object)['id' => $c->id, 'name' => $c->name, 'billed' => $billed, 'paid' => $paid, 'balance' => $balance];
+            });
+
+            $suppliers = DB::table('suppliers')->select('id', 'name', 'opening_balance')->orderBy('name')->get();
+            $suppPurchases = DB::table('purchases')->where('status', 'Open')->select('supplier_id', DB::raw('coalesce(sum(total),0) as billed'))->groupBy('supplier_id')->pluck('billed', 'supplier_id');
+            $suppPayments = DB::table('supplier_payments')->whereNull('voided_at')->select('supplier_id', DB::raw('coalesce(sum(amount),0) as paid'))->groupBy('supplier_id')->pluck('paid', 'supplier_id');
+            $data['supplierBalances'] = $suppliers->map(function($s) use ($suppPurchases, $suppPayments) {
+                $billed = bcadd((string)($s->opening_balance ?? '0.00'), (string)($suppPurchases[$s->id] ?? '0.00'), 2);
+                $paid = (string)($suppPayments[$s->id] ?? '0.00');
+                $balance = bcsub($billed, $paid, 2);
+                return (object)['id' => $s->id, 'name' => $s->name, 'billed' => $billed, 'paid' => $paid, 'balance' => $balance];
+            });
+
+            $data['customerPayments'] = DB::table('customer_payments')->whereNull('voided_at')->latest('paid_at')->limit(100)->get();
+            $data['supplierPayments'] = DB::table('supplier_payments')->whereNull('voided_at')->latest('paid_at')->limit(100)->get();
+        }
         $data['ledger'] = app(OperationalLedger::class);
         return view('factory', $data);
     }
@@ -290,11 +533,31 @@ class FactoryController extends Controller
 
     public function saveSetting(Request $request, AuditLogger $audit)
     {
-        abort_unless(auth()->user()->role==='Administrator / Owner',403); $v=$request->validate(['key'=>'required|in:factory_name,factory_address,factory_phone,currency,timezone,document_footer','value'=>'nullable|string|max:1000']); if($v['key']==='timezone')$request->validate(['value'=>'required|timezone']); $before=DB::table('business_settings')->where('key',$v['key'])->value('value'); DB::table('business_settings')->updateOrInsert(['key'=>$v['key']],['value'=>$v['value']??'','updated_at'=>now(),'created_at'=>now()]); $audit->record('setting_changed','business_setting',null,['key'=>$v['key'],'value'=>$before],$v); return back()->with('success','Business setting saved.');
+        abort_unless(auth()->user()->role==='Administrator / Owner',403);
+        $v=$request->validate([
+            'key'=>'required|in:factory_name,factory_address,factory_phone,currency,timezone,document_footer,attendance_method,standard_working_hours,work_start_time,work_end_time',
+            'value'=>'nullable|string|max:1000'
+        ]);
+        if($v['key']==='timezone')$request->validate(['value'=>'required|timezone']);
+        $before=DB::table('business_settings')->where('key',$v['key'])->value('value');
+        DB::table('business_settings')->updateOrInsert(['key'=>$v['key']],['value'=>$v['value']??'','updated_at'=>now(),'created_at'=>now()]);
+        $audit->record('setting_changed','business_setting',null,['key'=>$v['key'],'value'=>$before],$v);
+        return back()->with('success','Business setting saved.');
     }
 
     public function saveUser(Request $request)
     {
         abort_unless(auth()->user()->role==='Administrator / Owner',403); $v=$request->validate(['name'=>'required|string|max:160','email'=>'required|email|unique:users,email','password'=>'required|string|min:12|confirmed','role'=>'required|in:Administrator / Owner,Manager,Accounts Staff,Operational Staff']); DB::table('users')->insert(['name'=>$v['name'],'email'=>$v['email'],'password'=>bcrypt($v['password']),'role'=>$v['role'],'active'=>true,'created_at'=>now(),'updated_at'=>now()]); app(AuditLogger::class)->record('created','user',null,null,['name'=>$v['name'],'email'=>$v['email'],'role'=>$v['role']]); return back()->with('success','Staff account created.');
+    }
+
+    public function toggleUserStatus(Request $request, int $id, AuditLogger $audit)
+    {
+        abort_unless(auth()->user()->role === 'Administrator / Owner', 403);
+        abort_if(auth()->id() === $id, 422, 'You cannot deactivate your own account.');
+        $user = DB::table('users')->where('id', $id)->first() ?? abort(404);
+        $newStatus = !$user->active;
+        DB::table('users')->where('id', $id)->update(['active' => $newStatus, 'updated_at' => now()]);
+        $audit->record($newStatus ? 'activated' : 'deactivated', 'user', $id, ['active' => (bool)$user->active], ['active' => $newStatus]);
+        return back()->with('success', 'User ' . ($newStatus ? 'activated' : 'deactivated') . ' successfully.');
     }
 }
