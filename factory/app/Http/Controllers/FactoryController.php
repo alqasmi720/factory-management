@@ -14,8 +14,8 @@ class FactoryController extends Controller
     {
         abort_unless($request->user() && $request->user()->active, 403, 'Your staff account is inactive.');
         $page = $request->query('page_name', 'dashboard');
-        if ($request->user()->role==='Operational Staff' && in_array($page,['customers','customer','suppliers','supplier','reports','transactions','audit','settings','users','imports','expenses','departments','payroll'])) abort(403);
-        if ($request->user()->role==='Accounts Staff' && in_array($page,['departments','users','settings','audit','imports','backup'])) abort(403);
+        if ($request->user()->role==='Operational Staff' && in_array($page,['customers','customer','suppliers','supplier','products','product','new-product','edit-product','reports','transactions','audit','settings','users','imports','expenses','departments','payroll'])) abort(403);
+        if ($request->user()->role==='Accounts Staff' && in_array($page,['departments','users','settings','audit','imports','backup','new-product','edit-product'])) abort(403);
         if (in_array($page,['users','settings']) && $request->user()->role !== 'Administrator / Owner') abort(403);
         if (in_array($page,['reports','transactions']) && $request->user()->role === 'Operational Staff') abort(403);
         $data = [
@@ -42,6 +42,9 @@ class FactoryController extends Controller
                 $data['globalCustomers'] = DB::table('customers')->where(fn($q) => $q->where('name','like',$like)->orWhere('business_name','like',$like)->orWhere('phone','like',$like)->orWhere('code','like',$like))->orderBy('name')->limit(8)->get();
                 $data['globalSuppliers'] = DB::table('suppliers')->where(fn($q) => $q->where('name','like',$like)->orWhere('business_name','like',$like)->orWhere('phone','like',$like)->orWhere('code','like',$like))->orderBy('name')->limit(8)->get();
                 $data['globalOrders'] = DB::table('orders')->join('customers','customers.id','=','orders.customer_id')->select('orders.*','customers.name as customer')->where(fn($q) => $q->where('orders.number','like',$like)->orWhere('customers.name','like',$like)->orWhere('orders.notes','like',$like))->latest('ordered_at')->limit(8)->get();
+                if ($request->user()->role !== 'Operational Staff') {
+                    $data['globalProducts'] = \App\Models\Product::where(fn($q) => $q->where('product_code','like',$like)->orWhere('name','like',$like)->orWhere('product_type','like',$like)->orWhere('paper_grade','like',$like)->orWhere('paper_type','like',$like))->orderBy('name')->limit(8)->get();
+                }
             }
         }
         if ($page === 'dashboard') {
@@ -182,6 +185,61 @@ class FactoryController extends Controller
             $data['record']=DB::table('customers')->where('id',$request->id)->first() ?? abort(404); $data['orders']=DB::table('orders')->where('customer_id',$request->id)->latest('ordered_at')->get(); $data['payments']=DB::table('customer_payments')->leftJoin('customer_payment_allocations','customer_payment_allocations.customer_payment_id','=','customer_payments.id')->leftJoin('orders','orders.id','=','customer_payment_allocations.order_id')->select('customer_payments.*','orders.number as order_number','customer_payment_allocations.amount as allocated_amount')->where('customer_payments.customer_id',$request->id)->whereNull('customer_payments.voided_at')->latest('paid_at')->get();
         } elseif ($page === 'supplier') {
             $data['record']=DB::table('suppliers')->where('id',$request->id)->first() ?? abort(404); $data['purchases']=DB::table('purchases')->where('supplier_id',$request->id)->latest('purchased_at')->get(); $data['payments']=DB::table('supplier_payments')->leftJoin('supplier_payment_allocations','supplier_payment_allocations.supplier_payment_id','=','supplier_payments.id')->leftJoin('purchases','purchases.id','=','supplier_payment_allocations.purchase_id')->select('supplier_payments.*','purchases.number as purchase_number','supplier_payment_allocations.amount as allocated_amount')->where('supplier_payments.supplier_id',$request->id)->whereNull('supplier_payments.voided_at')->latest('paid_at')->get();
+        } elseif ($page === 'products') {
+            $search = trim((string) $request->query('search', ''));
+            $typeFilter = $request->query('product_type_id');
+            $gradeFilter = $request->query('paper_grade');
+            $paperTypeFilter = $request->query('paper_type');
+            $statusFilter = $request->query('status', 'all');
+
+            $productsQuery = \App\Models\Product::with('productType')
+                ->when($search !== '', function ($q) use ($search) {
+                    $like = '%' . $search . '%';
+                    $q->where(function ($w) use ($like) {
+                        $w->where('product_code', 'like', $like)
+                            ->orWhere('name', 'like', $like)
+                            ->orWhere('product_type', 'like', $like)
+                            ->orWhere('paper_grade', 'like', $like)
+                            ->orWhere('paper_type', 'like', $like);
+                    });
+                })
+                ->when($typeFilter, fn($q, $t) => $q->where('product_type_id', $t))
+                ->when($gradeFilter, fn($q, $g) => $q->where('paper_grade', $g))
+                ->when($paperTypeFilter, fn($q, $pt) => $q->where('paper_type', $pt))
+                ->when($statusFilter !== 'all', fn($q) => $q->where('status', $statusFilter))
+                ->orderBy('name');
+
+            $data['products'] = $productsQuery->paginate(15)->withQueryString();
+            $data['productTypes'] = \App\Models\ProductType::orderBy('name')->get();
+            $data['paperGrades'] = \App\Models\Product::whereNotNull('paper_grade')->where('paper_grade', '!=', '')->distinct()->orderBy('paper_grade')->pluck('paper_grade');
+            $data['paperTypes'] = \App\Models\Product::whereNotNull('paper_type')->where('paper_type', '!=', '')->distinct()->orderBy('paper_type')->pluck('paper_type');
+            $data['totalProducts'] = \App\Models\Product::count();
+            $data['activeProducts'] = \App\Models\Product::where('active', true)->count();
+            $data['inactiveProducts'] = \App\Models\Product::where('active', false)->count();
+        } elseif ($page === 'product') {
+            $product = \App\Models\Product::with('productType')->find($request->id) ?? abort(404);
+            $data['record'] = $product;
+            $data['orderHistory'] = DB::table('order_items')
+                ->join('orders', 'orders.id', '=', 'order_items.order_id')
+                ->join('customers', 'customers.id', '=', 'orders.customer_id')
+                ->where('order_items.product_id', $product->id)
+                ->select('orders.id as order_id', 'orders.number as order_number', 'orders.ordered_at', 'orders.status', 'customers.name as customer_name', 'order_items.quantity', 'order_items.unit', 'order_items.unit_price', 'order_items.line_total')
+                ->latest('orders.ordered_at')
+                ->limit(25)
+                ->get();
+        } elseif ($page === 'new-product' || $page === 'edit-product') {
+            $data['editingProduct'] = $page === 'edit-product';
+            $data['record'] = $page === 'edit-product'
+                ? (\App\Models\Product::find($request->id) ?? abort(404))
+                : null;
+            $data['productTypes'] = \App\Models\ProductType::where('active', true)
+                ->when($data['record']?->product_type_id, fn($q, $id) => $q->orWhere('id', $id))
+                ->orderBy('name')
+                ->get();
+            $data['paperGrades'] = \App\Models\Product::whereNotNull('paper_grade')->where('paper_grade', '!=', '')->distinct()->orderBy('paper_grade')->pluck('paper_grade');
+            $data['paperTypes'] = \App\Models\Product::whereNotNull('paper_type')->where('paper_type', '!=', '')->distinct()->orderBy('paper_type')->pluck('paper_type');
+            $nextId = (int) DB::table('products')->max('id') + 1;
+            $data['suggestedProductCode'] = 'PRD-' . str_pad((string) $nextId, 4, '0', STR_PAD_LEFT);
         } elseif ($page === 'new-order' || $page === 'edit-order') { $data['customersList']=DB::table('customers')->where('active',1)->orderBy('name')->get(); $data['editing']=$page==='edit-order'; $data['selectedCustomer']=$request->customer_id; if($page==='edit-order'){ $data['record']=DB::table('orders')->where('id',$request->id)->first() ?? abort(404); abort_unless($data['record']->status==='Pending',403,'Orders may only be edited before production begins.'); $data['selectedCustomer']=$data['record']->customer_id; $data['editItems']=DB::table('order_items')->where('order_id',$request->id)->get(); } }
         elseif ($page === 'employees') {
             $search = trim((string)$request->query('search', ''));
@@ -482,9 +540,10 @@ class FactoryController extends Controller
 
     public function saveOrder(Request $request, OrderPricingService $pricing, AuditLogger $audit, \App\Services\DocumentNumber $numbers)
     {
-        $v=$request->validate(['customer_id'=>'nullable|required_without:new_customer.name|exists:customers,id','new_customer.name'=>'nullable|required_without:customer_id|string|max:160','new_customer.business_name'=>'nullable|string|max:160','new_customer.phone'=>'nullable|string|max:60','new_customer.address'=>'nullable|string|max:2000','new_customer.notes'=>'nullable|string|max:4000','expected_at'=>'nullable|date','notes'=>'nullable|string|max:4000','initial_payment'=>'nullable|numeric|min:0|decimal:0,2','payment_method'=>'nullable|string|max:40','items'=>'required|array|min:1','items.*.product_type'=>'required|string|max:120','items.*.paper_grade'=>'nullable|string|max:120','items.*.length'=>'nullable|numeric|min:0|decimal:0,2','items.*.width'=>'nullable|numeric|min:0|decimal:0,2','items.*.height'=>'nullable|numeric|min:0|decimal:0,2','items.*.unit'=>'required|string|max:20','items.*.quantity'=>'required|integer|min:1','items.*.unit_price'=>'required|numeric|min:0|decimal:0,2','items.*.notes'=>'nullable|string|max:1000']);
-        $total=$pricing->orderTotal($v['items']); abort_if(bccomp((string)($v['initial_payment']??0),$total,2)>0,422,'Initial payment cannot exceed the order total.');
-        $created=DB::transaction(function() use($v,$request,$pricing,$total,$numbers) { $customerId=$v['customer_id']??null; $newCustomer=null; if(!$customerId){$newCustomer=$v['new_customer'];$next=(int)DB::table('customers')->lockForUpdate()->max('id')+1;$customerId=DB::table('customers')->insertGetId(['code'=>'CUS-'.str_pad((string)$next,4,'0',STR_PAD_LEFT),'name'=>$newCustomer['name'],'business_name'=>$newCustomer['business_name']??null,'phone'=>$newCustomer['phone']??null,'address'=>$newCustomer['address']??null,'notes'=>$newCustomer['notes']??null,'active'=>true,'created_at'=>now(),'updated_at'=>now()]);} $number=$numbers->next('order','ORD'); $id=DB::table('orders')->insertGetId(['number'=>$number,'customer_id'=>$customerId,'ordered_at'=>now(),'expected_at'=>$v['expected_at']??null,'status'=>'Pending','delivery_status'=>'Pending','total'=>$total,'notes'=>$v['notes']??null,'created_by'=>auth()->id(),'created_at'=>now(),'updated_at'=>now()]); foreach($v['items'] as $item) DB::table('order_items')->insert($item+['order_id'=>$id,'line_total'=>$pricing->lineTotal($item['quantity'],$item['unit_price']),'created_at'=>now(),'updated_at'=>now()]); $pay=(float)($v['initial_payment']??0); if($pay>0) { $paymentId=DB::table('customer_payments')->insertGetId(['customer_id'=>$customerId,'order_id'=>$id,'paid_at'=>now(),'amount'=>$pay,'method'=>$v['payment_method']??'Cash','number'=>$numbers->next('customer_payment','CR'),'recorded_by'=>auth()->id(),'created_at'=>now(),'updated_at'=>now()]); DB::table('customer_payment_allocations')->insert(['customer_payment_id'=>$paymentId,'order_id'=>$id,'amount'=>$pay,'created_at'=>now(),'updated_at'=>now()]); } DB::table('order_status_histories')->insert(['order_id'=>$id,'from_status'=>null,'to_status'=>'Pending','changed_at'=>now(),'changed_by'=>auth()->user()?->name,'created_at'=>now(),'updated_at'=>now()]); return ['order_id'=>$id,'customer_id'=>$customerId,'new_customer'=>$newCustomer]; });
+        $v=$request->validate(['customer_id'=>'nullable|required_without:new_customer.name|exists:customers,id','new_customer.name'=>'nullable|required_without:customer_id|string|max:160','new_customer.business_name'=>'nullable|string|max:160','new_customer.phone'=>'nullable|string|max:60','new_customer.address'=>'nullable|string|max:2000','new_customer.notes'=>'nullable|string|max:4000','expected_at'=>'nullable|date','notes'=>'nullable|string|max:4000','initial_payment'=>'nullable|numeric|min:0|decimal:0,2','payment_method'=>'nullable|string|max:40','items'=>'required|array|min:1','items.*.product_id'=>'nullable|integer|exists:products,id','items.*.product_type'=>'required_without:items.*.product_id|nullable|string|max:120','items.*.paper_grade'=>'nullable|string|max:120','items.*.paper_type'=>'nullable|string|max:120','items.*.length'=>'nullable|numeric|min:0|decimal:0,2','items.*.width'=>'nullable|numeric|min:0|decimal:0,2','items.*.height'=>'nullable|numeric|min:0|decimal:0,2','items.*.unit'=>'required|string|max:20','items.*.quantity'=>'required|integer|min:1','items.*.unit_price'=>'required|numeric|min:0|decimal:0,2','items.*.notes'=>'nullable|string|max:1000']);
+        $preparedItems=$this->prepareOrderItems($v['items'],$pricing);
+        $total=$pricing->orderTotal($preparedItems); abort_if(bccomp((string)($v['initial_payment']??0),$total,2)>0,422,'Initial payment cannot exceed the order total.');
+        $created=DB::transaction(function() use($v,$preparedItems,$total,$numbers) { $customerId=$v['customer_id']??null; $newCustomer=null; if(!$customerId){$newCustomer=$v['new_customer'];$next=(int)DB::table('customers')->lockForUpdate()->max('id')+1;$customerId=DB::table('customers')->insertGetId(['code'=>'CUS-'.str_pad((string)$next,4,'0',STR_PAD_LEFT),'name'=>$newCustomer['name'],'business_name'=>$newCustomer['business_name']??null,'phone'=>$newCustomer['phone']??null,'address'=>$newCustomer['address']??null,'notes'=>$newCustomer['notes']??null,'active'=>true,'created_at'=>now(),'updated_at'=>now()]);} $number=$numbers->next('order','ORD'); $id=DB::table('orders')->insertGetId(['number'=>$number,'customer_id'=>$customerId,'ordered_at'=>now(),'expected_at'=>$v['expected_at']??null,'status'=>'Pending','delivery_status'=>'Pending','total'=>$total,'notes'=>$v['notes']??null,'created_by'=>auth()->id(),'created_at'=>now(),'updated_at'=>now()]); foreach($preparedItems as $item) DB::table('order_items')->insert($item+['order_id'=>$id,'created_at'=>now(),'updated_at'=>now()]); $pay=(float)($v['initial_payment']??0); if($pay>0) { $paymentId=DB::table('customer_payments')->insertGetId(['customer_id'=>$customerId,'order_id'=>$id,'paid_at'=>now(),'amount'=>$pay,'method'=>$v['payment_method']??'Cash','number'=>$numbers->next('customer_payment','CR'),'recorded_by'=>auth()->id(),'created_at'=>now(),'updated_at'=>now()]); DB::table('customer_payment_allocations')->insert(['customer_payment_id'=>$paymentId,'order_id'=>$id,'amount'=>$pay,'created_at'=>now(),'updated_at'=>now()]); } DB::table('order_status_histories')->insert(['order_id'=>$id,'from_status'=>null,'to_status'=>'Pending','changed_at'=>now(),'changed_by'=>auth()->user()?->name,'created_at'=>now(),'updated_at'=>now()]); return ['order_id'=>$id,'customer_id'=>$customerId,'new_customer'=>$newCustomer]; });
         $orderId=$created['order_id'];
         if($created['new_customer']) $audit->record('created','customer',$created['customer_id'],null,$created['new_customer']);
         $audit->record('created','order',$orderId,null,['number'=>DB::table('orders')->where('id',$orderId)->value('number'),'total'=>$total,'customer_id'=>$created['customer_id']]);
@@ -498,8 +557,60 @@ class FactoryController extends Controller
 
     public function updateOrderDetails(Request $request, int $id, OrderPricingService $pricing, AuditLogger $audit)
     {
-        $v=$request->validate(['customer_id'=>'required|exists:customers,id','expected_at'=>'nullable|date','notes'=>'nullable|string|max:4000','items'=>'required|array|min:1','items.*.product_type'=>'required|string|max:120','items.*.paper_grade'=>'nullable|string|max:120','items.*.length'=>'nullable|numeric|min:0|decimal:0,2','items.*.width'=>'nullable|numeric|min:0|decimal:0,2','items.*.height'=>'nullable|numeric|min:0|decimal:0,2','items.*.unit'=>'required|string|max:20','items.*.quantity'=>'required|integer|min:1','items.*.unit_price'=>'required|numeric|min:0|decimal:0,2','items.*.notes'=>'nullable|string|max:1000']); $total=$pricing->orderTotal($v['items']);
-        DB::transaction(function()use($id,$v,$total,$pricing,$audit){$order=DB::table('orders')->where('id',$id)->lockForUpdate()->first() ?? abort(404);abort_unless($order->status==='Pending',403,'Orders may only be edited before production begins.');$paid=DB::table('customer_payment_allocations')->join('customer_payments','customer_payments.id','=','customer_payment_allocations.customer_payment_id')->where('customer_payment_allocations.order_id',$id)->whereNull('customer_payments.voided_at')->sum('customer_payment_allocations.amount');abort_if(bccomp((string)$paid,$total,2)>0,422,'Revised order total cannot be lower than payments already allocated.');$before=['customer_id'=>$order->customer_id,'total'=>$order->total,'expected_at'=>$order->expected_at,'notes'=>$order->notes,'items'=>DB::table('order_items')->where('order_id',$id)->get()->toArray()];DB::table('orders')->where('id',$id)->update(['customer_id'=>$v['customer_id'],'total'=>$total,'expected_at'=>$v['expected_at']??null,'notes'=>$v['notes']??null,'updated_at'=>now()]);DB::table('order_items')->where('order_id',$id)->delete();foreach($v['items'] as $item)DB::table('order_items')->insert($item+['order_id'=>$id,'line_total'=>$pricing->lineTotal($item['quantity'],$item['unit_price']),'created_at'=>now(),'updated_at'=>now()]);$audit->record('edited','order',$id,$before,['customer_id'=>$v['customer_id'],'total'=>$total,'items'=>$v['items']]);});return redirect('/?page_name=order&id='.$id)->with('success','Order details updated.');
+        $v=$request->validate(['customer_id'=>'required|exists:customers,id','expected_at'=>'nullable|date','notes'=>'nullable|string|max:4000','items'=>'required|array|min:1','items.*.product_id'=>'nullable|integer|exists:products,id','items.*.product_type'=>'required_without:items.*.product_id|nullable|string|max:120','items.*.paper_grade'=>'nullable|string|max:120','items.*.paper_type'=>'nullable|string|max:120','items.*.length'=>'nullable|numeric|min:0|decimal:0,2','items.*.width'=>'nullable|numeric|min:0|decimal:0,2','items.*.height'=>'nullable|numeric|min:0|decimal:0,2','items.*.unit'=>'required|string|max:20','items.*.quantity'=>'required|integer|min:1','items.*.unit_price'=>'required|numeric|min:0|decimal:0,2','items.*.notes'=>'nullable|string|max:1000']);
+        $existingProductIds=DB::table('order_items')->where('order_id',$id)->whereNotNull('product_id')->pluck('product_id')->map(fn($pid)=>(int)$pid)->all();
+        $preparedItems=$this->prepareOrderItems($v['items'],$pricing,$existingProductIds);
+        $total=$pricing->orderTotal($preparedItems);
+        DB::transaction(function()use($id,$v,$preparedItems,$total,$audit){$order=DB::table('orders')->where('id',$id)->lockForUpdate()->first() ?? abort(404);abort_unless($order->status==='Pending',403,'Orders may only be edited before production begins.');$paid=DB::table('customer_payment_allocations')->join('customer_payments','customer_payments.id','=','customer_payment_allocations.customer_payment_id')->where('customer_payment_allocations.order_id',$id)->whereNull('customer_payments.voided_at')->sum('customer_payment_allocations.amount');abort_if(bccomp((string)$paid,$total,2)>0,422,'Revised order total cannot be lower than payments already allocated.');$before=['customer_id'=>$order->customer_id,'total'=>$order->total,'expected_at'=>$order->expected_at,'notes'=>$order->notes,'items'=>DB::table('order_items')->where('order_id',$id)->get()->toArray()];DB::table('orders')->where('id',$id)->update(['customer_id'=>$v['customer_id'],'total'=>$total,'expected_at'=>$v['expected_at']??null,'notes'=>$v['notes']??null,'updated_at'=>now()]);DB::table('order_items')->where('order_id',$id)->delete();foreach($preparedItems as $item)DB::table('order_items')->insert($item+['order_id'=>$id,'created_at'=>now(),'updated_at'=>now()]);$audit->record('edited','order',$id,$before,['customer_id'=>$v['customer_id'],'total'=>$total,'items'=>$preparedItems]);});return redirect('/?page_name=order&id='.$id)->with('success','Order details updated.');
+    }
+
+    private function prepareOrderItems(array $items, OrderPricingService $pricing, array $allowedInactiveProductIds = []): array
+    {
+        $productIds = collect($items)->pluck('product_id')->filter()->unique()->values()->all();
+        $products = $productIds ? \App\Models\Product::whereIn('id', $productIds)->get()->keyBy('id') : collect();
+        $prepared = [];
+
+        foreach ($items as $item) {
+            $productId = !empty($item['product_id']) ? (int) $item['product_id'] : null;
+            if ($productId) {
+                $product = $products->get($productId) ?? abort(422, 'Selected product was not found.');
+                abort_unless(
+                    $product->active || in_array($product->id, $allowedInactiveProductIds, true),
+                    422,
+                    "Product '{$product->name}' is inactive and cannot be selected for an order."
+                );
+                $productCode = $product->product_code;
+                $productName = $product->name;
+                $productType = $product->product_type;
+                $paperGrade = $product->paper_grade;
+                $paperType = $product->paper_type;
+            } else {
+                $productCode = null;
+                $productName = null;
+                $productType = $item['product_type'];
+                $paperGrade = $item['paper_grade'] ?? null;
+                $paperType = $item['paper_type'] ?? null;
+            }
+
+            $prepared[] = [
+                'product_id' => $productId,
+                'product_code' => $productCode,
+                'product_name' => $productName,
+                'product_type' => $productType,
+                'paper_grade' => $paperGrade,
+                'paper_type' => $paperType,
+                'length' => $item['length'] ?? null,
+                'width' => $item['width'] ?? null,
+                'height' => $item['height'] ?? null,
+                'unit' => $item['unit'],
+                'quantity' => $item['quantity'],
+                'unit_price' => $item['unit_price'],
+                'line_total' => $pricing->lineTotal($item['quantity'], $item['unit_price']),
+                'notes' => $item['notes'] ?? null,
+            ];
+        }
+
+        return $prepared;
     }
 
     public function payment(Request $request, string $type, AuditLogger $audit, \App\Services\DocumentNumber $numbers)

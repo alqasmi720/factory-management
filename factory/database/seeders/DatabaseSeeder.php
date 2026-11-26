@@ -40,6 +40,23 @@ class DatabaseSeeder extends Seeder
             }
         }
 
+        $defaultProductTypes = [
+            'Shopping Bag',
+            'Paper Bag',
+            'Box',
+            'Carton Box',
+            'Envelope',
+            'Printed Sheet',
+            'Packaging',
+            'Other',
+        ];
+        foreach ($defaultProductTypes as $typeName) {
+            DB::table('product_types')->updateOrInsert(
+                ['name' => $typeName],
+                ['active' => true, 'created_at' => now(), 'updated_at' => now()]
+            );
+        }
+
         if (DB::table('customers')->exists() || DB::table('suppliers')->exists()) return;
         DB::table('customers')->insert([
             ['code'=>'CUS-0001','name'=>'Northstar Packaging','business_name'=>'Northstar Foods','phone'=>'0300 1234567','address'=>'Lahore','active'=>true,'created_at'=>now(),'updated_at'=>now()],

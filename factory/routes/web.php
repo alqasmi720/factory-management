@@ -8,6 +8,7 @@ use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\PayrollController;
+use App\Http\Controllers\ProductController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/login','auth.login')->middleware('guest')->name('login');
@@ -41,6 +42,11 @@ Route::middleware('auth')->group(function(){
     Route::post('/expenses', [FactoryController::class, 'saveExpense'])->middleware('role:Administrator / Owner,Manager,Accounts Staff');
     Route::post('/parties/{type}', [FactoryController::class, 'saveParty'])->middleware('role:Administrator / Owner,Manager');
     Route::post('/parties/{type}/{id}/archive',[FactoryController::class,'toggleParty'])->middleware('role:Administrator / Owner,Manager');
+    Route::get('/products/search', [ProductController::class, 'search'])->name('products.search');
+    Route::post('/products', [ProductController::class, 'save'])->middleware('role:Administrator / Owner,Manager')->name('products.save');
+    Route::post('/products/{id}/toggle-status', [ProductController::class, 'toggleStatus'])->middleware('role:Administrator / Owner,Manager')->name('products.toggle-status');
+    Route::post('/product-types', [ProductController::class, 'saveType'])->middleware('role:Administrator / Owner,Manager')->name('product-types.save');
+    Route::post('/product-types/{id}/toggle-status', [ProductController::class, 'toggleTypeStatus'])->middleware('role:Administrator / Owner,Manager')->name('product-types.toggle-status');
     Route::post('/orders', [FactoryController::class, 'saveOrder'])->middleware('role:Administrator / Owner,Manager');
     Route::post('/orders/{id}/edit',[FactoryController::class,'updateOrderDetails'])->middleware('role:Administrator / Owner,Manager');
     Route::post('/orders/{id}', [FactoryController::class, 'updateOrder'])->middleware('role:Administrator / Owner,Manager,Operational Staff');
