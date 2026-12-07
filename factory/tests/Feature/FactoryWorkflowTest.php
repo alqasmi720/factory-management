@@ -51,7 +51,13 @@ class FactoryWorkflowTest extends TestCase
 
         $this->get('/?page_name=new-order')
             ->assertOk()
-            ->assertSee('<button class="btn btn-primary w-100"><i class="bi bi-check2 me-1"></i>Save order</button>', false);
+            ->assertSee('class="form-control item-product-search"', false)
+            ->assertSee('name="items[__INDEX__][product_id]"', false)
+            ->assertSee('name="items[__INDEX__][product_type]"', false)
+            ->assertSee('name="items[__INDEX__][unit_price]"', false)
+            ->assertSee('enter a custom item name below')
+            ->assertDontSee('Choose a product')
+            ->assertSee('Save order');
 
         $this->post('/orders',[
             'new_customer'=>['name'=>'Walk-in Customer','business_name'=>'Walk-in Business','phone'=>'03001234567'],

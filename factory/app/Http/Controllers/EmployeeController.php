@@ -195,4 +195,120 @@ class EmployeeController extends Controller
 
         return redirect('/?page_name=employees')->with('success', "Employee '{$employee->name}' deleted.");
     }
+
+    public function saveEmployee(Request $request, AuditLogger $audit)
+    {
+        $v=$request->validate(['name'=>'required|string|max:160','phone'=>'nullable|string|max:60','role'=>'nullable|string|max:120','joined_at'=>'nullable|date','weekly_pay'=>'required|numeric|min:0|decimal:0,2']);
+        $id=DB::table('employees')->insertGetId($v+['active'=>true,'created_at'=>now(),'updated_at'=>now()]);
+        $audit->record('created','employee',$id,null,$v);
+        return redirect('/?page_name=employees')->with('success','Employee added.');
+    }
+
+
+    public function prepareWorkspace(Request $request, string $page, array $data): array
+    {
+        if ($page === 'employees') {
+            $search = trim((string)$request->query('search', ''));
+            $deptFilter = $request->query('department_id');
+            $statusFilter = $request->query('status', 'all');
+
+            $empQuery = \App\Models\Employee::with('department')
+                ->when($search !== '', function($q) use ($search) {
+                    $q->where(function($w) use ($search) {
+                        $w->where('name', 'like', "%{$search}%")
+                          ->orWhere('employee_code', 'like', "%{$search}%")
+                          ->orWhere('phone', 'like', "%{$search}%")
+                          ->orWhere('position', 'like', "%{$search}%");
+                    });
+                })
+                ->when($deptFilter, fn($q, $d) => $q->where('department_id', $d))
+                ->when($statusFilter !== 'all', fn($q) => $q->where('status', $statusFilter))
+                ->orderBy('name');
+
+            $data['employees'] = $empQuery->paginate(12)->withQueryString();
+            $data['departments'] = \App\Models\Department::orderBy('name')->get();
+            $data['attendance'] = \App\Models\EmployeeAttendance::whereDate('work_date', today())->get()->keyBy('employee_id');
+
+            // Dashboard KPI metrics
+            $data['totalEmployees'] = \App\Models\Employee::count();
+            $data['activeEmployees'] = \App\Models\Employee::where('status', 'active')->count();
+            $data['inactiveEmployees'] = \App\Models\Employee::where('status', 'inactive')->count();
+            $data['presentToday'] = \App\Models\EmployeeAttendance::whereDate('work_date', today())->where('status', 'Present')->count();
+            $data['absentToday'] = \App\Models\EmployeeAttendance::whereDate('work_date', today())->where('status', 'Absent')->count();
+            $markedCount = \App\Models\EmployeeAttendance::whereDate('work_date', today())->distinct('employee_id')->count('employee_id');
+            $data['notMarkedToday'] = max(0, $data['activeEmployees'] - $markedCount);
+
+            $data['currentWeekPayroll'] = (float)\App\Models\Payroll::where('payment_status', 'Paid')
+                ->whereDate('paid_at', '>=', now()->startOfWeek())
+                ->whereDate('paid_at', '<=', now()->endOfWeek())
+                ->sum('net_pay') + (float)DB::table('employee_payments')
+                ->whereDate('paid_at', '>=', now()->startOfWeek())
+                ->whereDate('paid_at', '<=', now()->endOfWeek())
+                ->whereNotExists(function($q) {
+                    $q->select(DB::raw(1))->from('payrolls')->whereColumn('payrolls.employee_id', 'employee_payments.employee_id')->whereDate('payrolls.paid_at', 'employee_payments.paid_at');
+                })->sum('amount');
+
+            $data['currentMonthPayroll'] = (float)\App\Models\Payroll::where('payment_status', 'Paid')
+                ->whereDate('paid_at', '>=', now()->startOfMonth())
+                ->whereDate('paid_at', '<=', now()->endOfMonth())
+                ->sum('net_pay') + (float)DB::table('employee_payments')
+                ->whereDate('paid_at', '>=', now()->startOfMonth())
+                ->whereDate('paid_at', '<=', now()->endOfMonth())
+                ->whereNotExists(function($q) {
+                    $q->select(DB::raw(1))->from('payrolls')->whereColumn('payrolls.employee_id', 'employee_payments.employee_id')->whereDate('payrolls.paid_at', 'employee_payments.paid_at');
+                })->sum('amount');
+
+            $data['employeePayments'] = DB::table('employee_payments')->join('employees','employees.id','=','employee_payments.employee_id')->select('employee_payments.*','employees.name as employee')->whereDate('paid_at','>=',now()->startOfWeek())->whereDate('paid_at','<=',now()->endOfWeek())->latest('paid_at')->limit(30)->get();
+            $data['paidThisWeek'] = $data['currentWeekPayroll'];
+
+            $nextId = (int)DB::table('employees')->max('id') + 1;
+            $data['nextEmployeeCode'] = 'EMP-' . str_pad((string)$nextId, 4, '0', STR_PAD_LEFT);
+                }
+        if ($page === 'employee') {
+            $id = $request->query('id');
+            $employee = \App\Models\Employee::with('department')->where('id', $id)->first() ?? abort(404);
+            $tab = $request->query('tab', 'overview');
+            $data['employee'] = $employee;
+            $data['tab'] = $tab;
+            $data['departments'] = \App\Models\Department::orderBy('name')->get();
+
+            if ($tab === 'attendance') {
+                $monthStr = $request->query('month', now()->format('Y-m'));
+                $monthDate = \Carbon\Carbon::createFromFormat('Y-m', $monthStr)->startOfMonth();
+                $monthStart = $monthDate->copy()->startOfMonth();
+                $monthEnd = $monthDate->copy()->endOfMonth();
+
+                $attendances = \App\Models\EmployeeAttendance::where('employee_id', $employee->id)
+                    ->whereDate('work_date', '>=', $monthStart->toDateString())
+                    ->whereDate('work_date', '<=', $monthEnd->toDateString())
+                    ->orderBy('work_date')
+                    ->get()
+                    ->keyBy(fn($r) => $r->work_date->toDateString());
+
+                $data['selectedMonth'] = $monthStr;
+                $data['monthLabel'] = $monthDate->format('F Y');
+                $data['prevMonth'] = $monthDate->copy()->subMonth()->format('Y-m');
+                $data['nextMonth'] = $monthDate->copy()->addMonth()->format('Y-m');
+                $data['monthAttendances'] = $attendances;
+
+                $data['monthWorkingDays'] = $monthStart->diffInDays($monthEnd->copy()->min(today())) + 1;
+                $data['monthPresentDays'] = $attendances->where('status', 'Present')->count();
+                $data['monthAbsentDays'] = $attendances->where('status', 'Absent')->count();
+                $data['monthTotalHours'] = (float)$attendances->sum('working_hours');
+            } elseif ($tab === 'payroll') {
+                $data['employeePayrolls'] = \App\Models\Payroll::with('payslip')
+                    ->where('employee_id', $employee->id)
+                    ->latest('period_start')
+                    ->get();
+                $data['totalPaidToEmployee'] = $data['employeePayrolls']->where('payment_status', 'Paid')->sum('net_pay');
+                $data['totalPendingPayroll'] = $data['employeePayrolls']->where('payment_status', 'Unpaid')->sum('net_pay');
+            } elseif ($tab === 'history') {
+                $data['historyTimeline'] = \App\Models\EmployeeHistory::with('user')
+                    ->where('employee_id', $employee->id)
+                    ->latest('created_at')
+                    ->get();
+            }
+                }
+        return $data;
+    }
 }

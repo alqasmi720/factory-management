@@ -149,4 +149,71 @@ class ProductController extends Controller
 
         return response()->json($products);
     }
+
+
+
+
+
+    public function prepareWorkspace(Request $request, string $page, array $data): array
+    {
+        if ($page === 'products') {
+            $search = trim((string) $request->query('search', ''));
+            $typeFilter = $request->query('product_type_id');
+            $gradeFilter = $request->query('paper_grade');
+            $paperTypeFilter = $request->query('paper_type');
+            $statusFilter = $request->query('status', 'all');
+
+            $productsQuery = \App\Models\Product::with('productType')
+                ->when($search !== '', function ($q) use ($search) {
+                    $like = '%' . $search . '%';
+                    $q->where(function ($w) use ($like) {
+                        $w->where('product_code', 'like', $like)
+                            ->orWhere('name', 'like', $like)
+                            ->orWhere('product_type', 'like', $like)
+                            ->orWhere('paper_grade', 'like', $like)
+                            ->orWhere('paper_type', 'like', $like);
+                    });
+                })
+                ->when($typeFilter, fn($q, $t) => $q->where('product_type_id', $t))
+                ->when($gradeFilter, fn($q, $g) => $q->where('paper_grade', $g))
+                ->when($paperTypeFilter, fn($q, $pt) => $q->where('paper_type', $pt))
+                ->when($statusFilter !== 'all', fn($q) => $q->where('status', $statusFilter))
+                ->orderBy('name');
+
+            $data['products'] = $productsQuery->paginate(15)->withQueryString();
+            $data['productTypes'] = \App\Models\ProductType::orderBy('name')->get();
+            $data['paperGrades'] = \App\Models\Product::whereNotNull('paper_grade')->where('paper_grade', '!=', '')->distinct()->orderBy('paper_grade')->pluck('paper_grade');
+            $data['paperTypes'] = \App\Models\Product::whereNotNull('paper_type')->where('paper_type', '!=', '')->distinct()->orderBy('paper_type')->pluck('paper_type');
+            $data['totalProducts'] = \App\Models\Product::count();
+            $data['activeProducts'] = \App\Models\Product::where('active', true)->count();
+            $data['inactiveProducts'] = \App\Models\Product::where('active', false)->count();
+                }
+        if ($page === 'product') {
+            $product = \App\Models\Product::with('productType')->find($request->id) ?? abort(404);
+            $data['record'] = $product;
+            $data['orderHistory'] = DB::table('order_items')
+                ->join('orders', 'orders.id', '=', 'order_items.order_id')
+                ->join('customers', 'customers.id', '=', 'orders.customer_id')
+                ->where('order_items.product_id', $product->id)
+                ->select('orders.id as order_id', 'orders.number as order_number', 'orders.ordered_at', 'orders.status', 'customers.name as customer_name', 'order_items.quantity', 'order_items.unit', 'order_items.unit_price', 'order_items.line_total')
+                ->latest('orders.ordered_at')
+                ->limit(25)
+                ->get();
+                }
+        if ($page === 'new-product' || $page === 'edit-product') {
+            $data['editingProduct'] = $page === 'edit-product';
+            $data['record'] = $page === 'edit-product'
+                ? (\App\Models\Product::find($request->id) ?? abort(404))
+                : null;
+            $data['productTypes'] = \App\Models\ProductType::where('active', true)
+                ->when($data['record']?->product_type_id, fn($q, $id) => $q->orWhere('id', $id))
+                ->orderBy('name')
+                ->get();
+            $data['paperGrades'] = \App\Models\Product::whereNotNull('paper_grade')->where('paper_grade', '!=', '')->distinct()->orderBy('paper_grade')->pluck('paper_grade');
+            $data['paperTypes'] = \App\Models\Product::whereNotNull('paper_type')->where('paper_type', '!=', '')->distinct()->orderBy('paper_type')->pluck('paper_type');
+            $nextId = (int) DB::table('products')->max('id') + 1;
+            $data['suggestedProductCode'] = 'PRD-' . str_pad((string) $nextId, 4, '0', STR_PAD_LEFT);
+                }
+        return $data;
+    }
 }

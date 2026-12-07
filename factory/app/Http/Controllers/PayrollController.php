@@ -228,4 +228,46 @@ class PayrollController extends Controller
 
         return $pdf->download('payslip-' . $payroll->payroll_number . '.pdf');
     }
+
+
+
+
+
+    public function prepareWorkspace(Request $request, string $page, array $data): array
+    {
+        if ($page === 'payroll') {
+            abort_unless($request->user()->role !== 'Operational Staff', 403);
+            $periodType = $request->query('period_type');
+            $status = $request->query('payment_status');
+            $empFilter = $request->query('employee_id');
+            $deptFilter = $request->query('department_id');
+
+            $payrollQuery = \App\Models\Payroll::with(['employee.department', 'payslip', 'paidBy'])
+                ->when($periodType, fn($q, $pt) => $q->where('period_type', $pt))
+                ->when($status, fn($q, $st) => $q->where('payment_status', $st))
+                ->when($empFilter, fn($q, $eid) => $q->where('employee_id', $eid))
+                ->when($deptFilter, function($q, $did) {
+                    $q->whereHas('employee', fn($w) => $w->where('department_id', $did));
+                })
+                ->latest('period_start');
+
+            $data['payrolls'] = $payrollQuery->paginate(15)->withQueryString();
+            $data['departments'] = \App\Models\Department::orderBy('name')->get();
+            $data['activeEmployees'] = \App\Models\Employee::where('status', 'active')->orderBy('name')->get();
+
+            $data['currentWeekTotal'] = (float)\App\Models\Payroll::where('payment_status', 'Paid')
+                ->whereDate('paid_at', '>=', now()->startOfWeek())
+                ->whereDate('paid_at', '<=', now()->endOfWeek())
+                ->sum('net_pay');
+
+            $data['currentMonthTotal'] = (float)\App\Models\Payroll::where('payment_status', 'Paid')
+                ->whereDate('paid_at', '>=', now()->startOfMonth())
+                ->whereDate('paid_at', '<=', now()->endOfMonth())
+                ->sum('net_pay');
+
+            $data['pendingUnpaidTotal'] = (float)\App\Models\Payroll::where('payment_status', 'Unpaid')->sum('net_pay');
+            $data['totalPaidOverall'] = (float)\App\Models\Payroll::where('payment_status', 'Paid')->sum('net_pay');
+                }
+        return $data;
+    }
 }

@@ -69,4 +69,15 @@ class BackupController extends Controller
         }
         return redirect('/?page_name=backup')->with('success', 'Database restored. The previous database was saved automatically before restore.');
     }
+
+    public function prepareWorkspace(Request $request, string $page, array $data): array
+    {
+        if ($page === 'backup') {
+            abort_unless($request->user()->role === 'Administrator / Owner',403);
+            $data['savedBackups'] = collect(\Illuminate\Support\Facades\Storage::disk('local')->files('backups'))
+                ->filter(fn($path) => str_starts_with(basename($path), 'before-restore-') && str_ends_with($path, '.sql'))
+                ->sortDesc()->map(fn($path) => ['filename'=>basename($path),'size'=>\Illuminate\Support\Facades\Storage::disk('local')->size($path),'modified'=>\Illuminate\Support\Facades\Storage::disk('local')->lastModified($path)])->values();
+        }
+        return $data;
+    }
 }

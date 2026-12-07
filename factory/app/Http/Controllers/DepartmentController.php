@@ -57,4 +57,18 @@ class DepartmentController extends Controller
 
         return redirect('/?page_name=departments')->with('success', 'Department deleted successfully.');
     }
+
+
+
+
+
+    public function prepareWorkspace(Request $request, string $page, array $data): array
+    {
+        if ($page === 'departments') {
+            abort_unless($request->user()->role !== 'Operational Staff', 403);
+            $data['departments'] = \App\Models\Department::withCount('employees')->orderBy('name')->get();
+            $data['unassignedCount'] = \App\Models\Employee::whereNull('department_id')->count();
+                }
+        return $data;
+    }
 }
