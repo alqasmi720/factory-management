@@ -48,6 +48,7 @@
                         <tr>
                             <th>Product / Grade</th>
                             <th>Dimensions</th>
+                            <th>Nali / Kat</th>
                             <th>Qty</th>
                             @if(auth()->user()->role!=="Operational Staff")
                                 <th>Unit price</th>
@@ -65,6 +66,7 @@
                                     @if($item->notes)<small class="d-block text-muted">{{$item->notes}}</small>@endif
                                 </td>
                                 <td>{{$item->length?:'—'}} × {{$item->width?:'—'}} × {{$item->height?:'—'}} {{$item->unit}}</td>
+                                <td>{{ $item->nali !== null ? rtrim(rtrim(number_format((float)$item->nali, 6, '.', ''), '0'), '.') : '—' }} / {{ $item->kat !== null ? rtrim(rtrim(number_format((float)$item->kat, 6, '.', ''), '0'), '.') : '—' }}</td>
                                 <td>{{number_format($item->quantity)}}</td>
                                 @if(auth()->user()->role!=="Operational Staff")
                                     <td>PKR {{number_format($item->unit_price,2)}}</td>

@@ -71,6 +71,32 @@ class FactoryWorkflowTest extends TestCase
         $this->assertDatabaseHas('audit_logs',['action'=>'created','record_type'=>'customer']);
     }
 
+    public function test_active_dimension_formulas_calculate_and_persist_per_order_item(): void
+    {
+        $this->actingAs(User::factory()->create(['role'=>'Administrator / Owner']));
+        $this->post('/parties/customer',['name'=>'Formula Customer']);
+        $customer=DB::table('customers')->first();
+        $this->post('/settings/dimension-formula',['kind'=>'nali','name'=>'Nali sample','expression'=>'(Length + Height) / 2','active'=>'1'])->assertRedirect();
+        $this->post('/settings/dimension-formula',['kind'=>'kat','name'=>'Kat sample','expression'=>'(Width + Height) * 2','active'=>'1'])->assertRedirect();
+        $this->get('/?page_name=new-order')->assertOk()->assertSee('item-nali-result')->assertSee('dimensionFormulas');
+        $this->post('/orders',['customer_id'=>$customer->id,'items'=>[
+            ['product_type'=>'Box A','length'=>'100','width'=>'50','height'=>'20','unit'=>'mm','quantity'=>1,'unit_price'=>'10.00'],
+            ['product_type'=>'Box B','length'=>'40','width'=>'30','height'=>'10','unit'=>'mm','quantity'=>1,'unit_price'=>'10.00'],
+        ]])->assertRedirect();
+        $rows=DB::table('order_items')->orderBy('id')->get();
+        $this->assertEquals(60,(float)$rows[0]->nali);
+        $this->assertEquals(140,(float)$rows[0]->kat);
+        $this->assertEquals(25,(float)$rows[1]->nali);
+        $this->assertEquals(80,(float)$rows[1]->kat);
+        $this->get('/?page_name=order&id=1')->assertOk()->assertSee('Nali / Kat');
+    }
+
+    public function test_settings_page_renders_formula_configuration(): void
+    {
+        $this->actingAs(User::factory()->create(['role'=>'Administrator / Owner']));
+        $this->get('/?page_name=settings')->assertOk()->assertSee('Nali & Kat Formula Configuration')->assertSee('Formula Expression');
+    }
+
     public function test_dashboard_order_kpis_link_to_the_matching_order_lists(): void
     {
         $this->actingAs(User::factory()->create(['role'=>'Administrator / Owner']));

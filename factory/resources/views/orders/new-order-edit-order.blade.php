@@ -142,6 +142,14 @@
                 <label class="form-label">Height</label>
                 <input class="form-control item-height" type="number" step="0.01" min="0" name="items[__INDEX__][height]" placeholder="0.00">
             </div>
+            <div class="col-12 dimension-results">
+                <div class="row g-2">
+                    <div class="col-sm-6"><div class="form-control bg-light">Nali (نالی): <strong class="item-nali-result">—</strong></div></div>
+                    <div class="col-sm-6"><div class="form-control bg-light">Kat (کاٹ): <strong class="item-kat-result">—</strong></div></div>
+                </div>
+                <small class="text-secondary item-formula-status"></small>
+                <small class="text-danger d-none item-formula-error"></small>
+            </div>
             <div class="col-sm-4">
                 <label class="form-label">Quantity *</label>
                 <input class="form-control item-qty" type="number" step="1" min="1" name="items[__INDEX__][quantity]" value="1">
@@ -183,6 +191,7 @@
     const balanceError = document.getElementById('balanceError');
 
     const initialItems = @json($editItems ?? []);
+    const dimensionFormulas = @json(($dimensionFormulas ?? collect())->mapWithKeys(fn($f, $kind) => [$kind => ['name'=>$f->name, 'expression'=>$f->expression]])->all());
     let itemCounter = 0;
 
     function fmt(val) {
@@ -202,6 +211,7 @@
     function recalc() {
         let itemsTotal = 0;
         itemsEl.querySelectorAll('.order-item-row').forEach((row) => {
+            calculateDimensions(row);
             const qty = Math.max(0, parseFloat(row.querySelector('.item-qty').value) || 0);
             const price = Math.max(0, parseFloat(row.querySelector('.item-price').value) || 0);
             const lineTotal = qty * price;
@@ -218,6 +228,32 @@
         balanceLabel.textContent = fmt(exceeds ? 0 : remaining);
         balanceError.classList.toggle('d-none', !exceeds);
         paymentInput.classList.toggle('is-invalid', exceeds);
+    }
+
+    function calculateDimensions(row) {
+        const dims = {Length: row.querySelector('.item-length').value, Width: row.querySelector('.item-width').value, Height: row.querySelector('.item-height').value};
+        const error = row.querySelector('.item-formula-error'); error.classList.add('d-none');
+        const status = row.querySelector('.item-formula-status');
+        const inactive = ['nali', 'kat'].filter(kind => !dimensionFormulas[kind]);
+        status.textContent = inactive.length ? inactive.map(kind => kind === 'nali' ? 'Nali' : 'Kat').join(' and ') + ' formula not active. Ask an Administrator / Owner to configure and activate it in Settings.' : '';
+        for (const kind of ['nali', 'kat']) {
+            const out = row.querySelector('.item-' + kind + '-result');
+            const formula = dimensionFormulas[kind];
+            if (!formula) { out.textContent = 'Inactive'; continue; }
+            if (!dims.Length || !dims.Width || !dims.Height) { out.textContent = 'Enter all dimensions'; continue; }
+            try { out.textContent = evaluateFormula(formula.expression, dims).toLocaleString('en-US', {maximumFractionDigits:6}); }
+            catch (e) { out.textContent = '—'; error.textContent = e.message; error.classList.remove('d-none'); }
+        }
+    }
+
+    function evaluateFormula(s, d) {
+        const tokens = s.match(/Length|Width|Height|(?:\d+(?:\.\d*)?|\.\d+)|[()+\-*\/]/gi) || [];
+        if (s.replace(/Length|Width|Height|(?:\d+(?:\.\d*)?|\.\d+)|[()+\-*\/]/gi, '').trim() || !tokens.length) throw Error('Invalid formula.');
+        let i=0;
+        const factor=()=>{if(i>=tokens.length)throw Error('Formula is incomplete.');const x=tokens[i++];if(x==='+')return factor();if(x==='-')return-factor();if(x==='('){const v=expr();if(tokens[i++]!==')')throw Error('Check formula parentheses.');return v;}if(/^[\d.]+$/.test(x))return Number(x);const v=d[x[0].toUpperCase()+x.slice(1).toLowerCase()];if(v===undefined||v==='')throw Error('Enter all dimensions.');return Number(v);};
+        const term=()=>{let v=factor();while(tokens[i]==='*'||tokens[i]==='/'){const o=tokens[i++],r=factor();if(o==='/'&&r===0)throw Error('Formula divides by zero.');v=o==='*'?v*r:v/r;}return v;};
+        const expr=()=>{let v=term();while(tokens[i]==='+'||tokens[i]==='-'){const o=tokens[i++],r=term();v=o==='+'?v+r:v-r;}return v;};
+        const value=expr();if(i!==tokens.length||!Number.isFinite(value))throw Error('Invalid formula.');return value;
     }
 
     function togglePaymentRef() {
@@ -331,6 +367,7 @@
             recalc();
         });
         row.querySelector('.item-qty').addEventListener('input', recalc);
+        row.querySelectorAll('.item-length,.item-width,.item-height').forEach(input => input.addEventListener('input', recalc));
         row.querySelector('.remove-item').addEventListener('click', () => {
             if (itemsEl.querySelectorAll('.order-item-row').length <= 1) return;
             row.remove();

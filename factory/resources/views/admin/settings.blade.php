@@ -6,6 +6,37 @@
 </div>
 
 <div class="row g-4 align-items-start">
+    <div class="col-12">
+        <div class="card p-4">
+            <h2 class="section-title">Nali &amp; Kat Formula Configuration</h2>
+            <p class="section-sub">Use Length, Width, Height, numbers, parentheses, and + − × ÷. Activate only a complete valid formula.</p>
+            <div class="row g-3">
+                @foreach(['nali'=>'Nali (نالی)', 'kat'=>'Kat (کاٹ)'] as $kind=>$label)
+                    @php
+                        $formula = $dimensionFormulas[$kind] ?? null;
+                    @endphp
+                    <div class="col-lg-6">
+                        <form method="post" action="{{ route('settings.dimension-formula') }}" class="p-3 rounded-4" style="background:#F8F9FA">
+                            @csrf<input type="hidden" name="kind" value="{{ $kind }}">
+                            <h3 class="h5">{{ $label }}</h3>
+                            <label class="form-label">Formula Name</label>
+                            <input class="form-control mb-2" name="name" maxlength="120" required value="{{ old('kind')===$kind ? old('name') : ($formula->name ?? '') }}">
+                            <label class="form-label">Formula Expression</label>
+                            <input class="form-control formula-expression mb-2" name="expression" maxlength="500" required value="{{ old('kind')===$kind ? old('expression') : ($formula->expression ?? '') }}" placeholder="(Length + Height) / 2">
+                            <div class="small text-secondary mb-2">Preview with Length=100, Width=50, Height=20: <strong class="formula-preview">—</strong></div>
+                            <div class="d-flex justify-content-between align-items-center">
+                                <label class="form-check-label"><input class="form-check-input" type="checkbox" name="active" value="1" @checked(old('kind')===$kind ? old('active') : ($formula->active ?? false))> Active</label>
+                                <button class="btn btn-primary">Save {{ ucfirst($kind) }} Formula</button>
+                            </div>
+                            @if($errors->has('expression') && old('kind') === $kind)
+                                <div class="text-danger small mt-2">{{ $errors->first('expression') }}</div>
+                            @endif
+                        </form>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    </div>
     <div class="col-lg-6">
         <div class="card p-4">
             <div class="mb-3">
@@ -122,3 +153,16 @@
         </div>
     </div>
 </div>
+<script>
+(() => {
+  function evaluate(s) {
+    const t = s.match(/Length|Width|Height|(?:\d+(?:\.\d*)?|\.\d+)|[()+\-*\/]/gi) || [];
+    if (s.replace(/Length|Width|Height|(?:\d+(?:\.\d*)?|\.\d+)|[()+\-*\/]/gi, '').trim() || !t.length) throw Error();
+    let i=0; const f=()=>{let x=t[i++]; if(x==='+') return f(); if(x==='-') return -f(); if(x==='('){let v=e();if(t[i++]!==')')throw Error();return v;} if(/^[\d.]+$/.test(x))return Number(x); return ({length:100,width:50,height:20})[x.toLowerCase()] ?? (()=>{throw Error()})();};
+    const m=()=>{let v=f();while(t[i]==='*'||t[i]==='/'){let o=t[i++],r=f();if(o==='/'&&r===0)throw Error();v=o==='*'?v*r:v/r;}return v;};
+    const e=()=>{let v=m();while(t[i]==='+'||t[i]==='-'){let o=t[i++],r=m();v=o==='+'?v+r:v-r;}return v;};
+    let v=e();if(i!==t.length||!Number.isFinite(v))throw Error();return v;
+  }
+  document.querySelectorAll('.formula-expression').forEach(input=>{const out=input.closest('form').querySelector('.formula-preview');const update=()=>{try{out.textContent=evaluate(input.value);}catch{out.textContent='Invalid formula';}};input.addEventListener('input',update);update();});
+})();
+</script>

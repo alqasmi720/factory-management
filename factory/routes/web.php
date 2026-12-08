@@ -66,6 +66,7 @@ Route::middleware('auth')->group(function(){
     Route::post('/payments/{type}/{id}/void',[PaymentController::class,'voidPayment'])->middleware('role:Administrator / Owner,Accounts Staff');
     Route::post('/payments/{type}/{id}/allocations',[PaymentController::class,'allocatePayment'])->middleware('role:Administrator / Owner,Manager,Accounts Staff');
     Route::post('/settings',[SettingsController::class,'saveSetting'])->middleware('role:Administrator / Owner');
+    Route::post('/settings/dimension-formula',[SettingsController::class,'saveFormula'])->middleware('role:Administrator / Owner')->name('settings.dimension-formula');
     Route::post('/users',[UserController::class,'saveUser'])->middleware('role:Administrator / Owner');
     Route::post('/users/{id}/toggle-status',[UserController::class,'toggleUserStatus'])->middleware('role:Administrator / Owner')->name('users.toggle-status');
     Route::post('/imports/{type}/preview',[ImportController::class,'preview'])->middleware('role:Administrator / Owner');
