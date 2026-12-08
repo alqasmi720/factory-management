@@ -11,8 +11,8 @@ class ExpenseController extends Controller
 {
     public function saveExpense(Request $request, AuditLogger $audit, \App\Services\DocumentNumber $numbers)
     {
-        $v=$request->validate(['spent_at'=>'required|date','description'=>'required|string|max:255','category'=>'required|string|max:100','amount'=>'required|numeric|min:0.01|decimal:0,2','notes'=>'nullable|string|max:2000']);
-        $id=DB::table('expenses')->insertGetId($v+['number'=>$numbers->next('expense','EXP'),'method'=>'Cash','recorded_by'=>auth()->id(),'created_at'=>now(),'updated_at'=>now()]);
+        $v=$request->validate(['spent_at'=>'required|date','description'=>'required|string|max:255','category'=>'required|string|max:100','amount'=>'required|numeric|min:0.01|max:999999999999.99|decimal:0,2','notes'=>'nullable|string|max:2000']);
+        $id=DB::transaction(fn()=>DB::table('expenses')->insertGetId($v+['number'=>$numbers->next('expense','EXP'),'method'=>'Cash','recorded_by'=>auth()->id(),'created_at'=>now(),'updated_at'=>now()]));
         $audit->record('created','expense',$id,null,$v);
         return redirect('/?page_name=expenses&period=daily')->with('success','Expense recorded.');
     }

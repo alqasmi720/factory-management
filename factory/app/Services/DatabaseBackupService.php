@@ -131,7 +131,6 @@ class DatabaseBackupService
 
     private function statements(string $sql): array
     {
-        $sql = preg_replace('/^\s*--[^\r\n]*/m', '', $sql) ?? $sql;
         $statements = [];
         $current = '';
         $quote = null;
@@ -148,6 +147,12 @@ class DatabaseBackupService
                     } else {
                         $quote = null;
                     }
+                }
+                continue;
+            }
+            if ($char === '-' && $index + 1 < $length && $sql[$index + 1] === '-' && ($current === '' || ctype_space(substr($current, -1)))) {
+                while ($index < $length && $sql[$index] !== "\n" && $sql[$index] !== "\r") {
+                    $index++;
                 }
                 continue;
             }

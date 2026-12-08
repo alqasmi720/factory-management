@@ -74,11 +74,11 @@
                                     <i class="bi bi-eye me-1"></i>View Staff
                                 </a>
                                 @if(in_array(auth()->user()->role, ['Administrator / Owner', 'Manager']))
-                                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="openEditDeptModal({{ $dept->id }}, '{{ addslashes($dept->name) }}', '{{ addslashes($dept->description ?? '') }}')">
+                                    <button type="button" class="btn btn-sm btn-outline-primary" data-dept="{{ json_encode(['id' => $dept->id, 'name' => $dept->name, 'description' => $dept->description ?? '']) }}" onclick="openEditDeptModal(JSON.parse(this.dataset.dept))">
                                         <i class="bi bi-pencil me-1"></i>Edit
                                     </button>
                                     @if($dept->employees_count == 0)
-                                        <form method="post" action="/departments/{{ $dept->id }}/delete" onsubmit="return confirm('Are you sure you want to delete department \'{{ $dept->name }}\'?')">
+                                        <form method="post" action="/departments/{{ $dept->id }}/delete" data-confirm="{{ 'Are you sure you want to delete department ' . $dept->name . '?' }}" onsubmit="return confirm(this.dataset.confirm)">
                                             @csrf
                                             <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete department">
                                                 <i class="bi bi-trash"></i>
@@ -143,11 +143,11 @@ function openNewDeptModal() {
     document.getElementById('deptModalSubmit').textContent = 'Save Department';
 }
 
-function openEditDeptModal(id, name, desc) {
+function openEditDeptModal(dept) {
     document.getElementById('deptModalTitle').textContent = 'Edit Department';
-    document.getElementById('deptModalId').value = id;
-    document.getElementById('deptModalName').value = name;
-    document.getElementById('deptModalDesc').value = desc;
+    document.getElementById('deptModalId').value = dept.id;
+    document.getElementById('deptModalName').value = dept.name || '';
+    document.getElementById('deptModalDesc').value = dept.description || '';
     document.getElementById('deptModalSubmit').textContent = 'Update Department';
     const modal = new bootstrap.Modal(document.getElementById('departmentModal'));
     modal.show();

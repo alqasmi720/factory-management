@@ -50,7 +50,7 @@ Route::middleware('auth')->group(function(){
     Route::post('/expenses', [ExpenseController::class, 'saveExpense'])->middleware('role:Administrator / Owner,Manager,Accounts Staff');
     Route::post('/parties/{type}', [PartyController::class, 'saveParty'])->middleware('role:Administrator / Owner,Manager');
     Route::post('/parties/{type}/{id}/archive',[PartyController::class,'toggleParty'])->middleware('role:Administrator / Owner,Manager');
-    Route::get('/products/search', [ProductController::class, 'search'])->name('products.search');
+    Route::get('/products/search', [ProductController::class, 'search'])->middleware('role:Administrator / Owner,Manager,Accounts Staff')->name('products.search');
     Route::post('/products', [ProductController::class, 'save'])->middleware('role:Administrator / Owner,Manager')->name('products.save');
     Route::post('/products/{id}/toggle-status', [ProductController::class, 'toggleStatus'])->middleware('role:Administrator / Owner,Manager')->name('products.toggle-status');
     Route::post('/product-types', [ProductController::class, 'saveType'])->middleware('role:Administrator / Owner,Manager')->name('product-types.save');

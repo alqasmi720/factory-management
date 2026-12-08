@@ -11,7 +11,7 @@ class UserController extends Controller
 {
     public function saveUser(Request $request)
     {
-        abort_unless(auth()->user()->role==='Administrator / Owner',403); $v=$request->validate(['name'=>'required|string|max:160','email'=>'required|email|unique:users,email','password'=>'required|string|min:12|confirmed','role'=>'required|in:Administrator / Owner,Manager,Accounts Staff,Operational Staff']); DB::table('users')->insert(['name'=>$v['name'],'email'=>$v['email'],'password'=>bcrypt($v['password']),'role'=>$v['role'],'active'=>true,'created_at'=>now(),'updated_at'=>now()]); app(AuditLogger::class)->record('created','user',null,null,['name'=>$v['name'],'email'=>$v['email'],'role'=>$v['role']]); return back()->with('success','Staff account created.');
+        abort_unless(auth()->user()->role==='Administrator / Owner',403); $v=$request->validate(['name'=>'required|string|max:160','email'=>'required|email|max:255|unique:users,email','password'=>'required|string|min:12|confirmed','role'=>'required|in:Administrator / Owner,Manager,Accounts Staff,Operational Staff']); $id=DB::table('users')->insertGetId(['name'=>$v['name'],'email'=>$v['email'],'password'=>bcrypt($v['password']),'role'=>$v['role'],'active'=>true,'created_at'=>now(),'updated_at'=>now()]); app(AuditLogger::class)->record('created','user',$id,null,['name'=>$v['name'],'email'=>$v['email'],'role'=>$v['role']]); return back()->with('success','Staff account created.');
     }
 
 

@@ -15,7 +15,7 @@
             <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editProfileModal">
                 <i class="bi bi-pencil me-1"></i>Edit Profile
             </button>
-            <form method="post" action="/employees/{{ $employee->id }}/toggle-status" onsubmit="return confirm('Change status of {{ $employee->name }} to {{ $employee->status === 'active' ? 'Inactive' : 'Active' }}?')">
+            <form method="post" action="/employees/{{ $employee->id }}/toggle-status" data-confirm="{{ 'Change status of ' . $employee->name . ' to ' . ($employee->status === 'active' ? 'Inactive' : 'Active') . '?' }}" onsubmit="return confirm(this.dataset.confirm)">
                 @csrf
                 <button type="submit" class="btn {{ $employee->status === 'active' ? 'btn-outline-danger' : 'btn-outline-success' }}">
                     <i class="bi {{ $employee->status === 'active' ? 'bi-person-x' : 'bi-person-check' }} me-1"></i>
@@ -23,7 +23,7 @@
                 </button>
             </form>
             @if(!$employee->hasRecords())
-                <form method="post" action="/employees/{{ $employee->id }}/delete" onsubmit="return confirm('Permanently delete {{ $employee->name }}? This cannot be undone.')">
+                <form method="post" action="/employees/{{ $employee->id }}/delete" data-confirm="{{ 'Permanently delete ' . $employee->name . '? This cannot be undone.' }}" onsubmit="return confirm(this.dataset.confirm)">
                     @csrf
                     <button type="submit" class="btn btn-outline-danger" title="Delete employee">
                         <i class="bi bi-trash"></i>
@@ -95,11 +95,13 @@
             <i class="bi bi-calendar-check me-1"></i>Attendance History
         </a>
     </li>
+    @if(auth()->user()->role !== 'Operational Staff')
     <li class="nav-item">
         <a class="nav-link {{ $tab === 'payroll' ? 'active' : '' }}" href="/?page_name=employee&id={{ $employee->id }}&tab=payroll">
             <i class="bi bi-cash-stack me-1"></i>Payroll & Payslips
         </a>
     </li>
+    @endif
     <li class="nav-item">
         <a class="nav-link {{ $tab === 'history' ? 'active' : '' }}" href="/?page_name=employee&id={{ $employee->id }}&tab=history">
             <i class="bi bi-clock-history me-1"></i>Career History
@@ -179,10 +181,12 @@
                         <span><i class="bi bi-calendar3 me-2 text-primary"></i>View Monthly Attendance</span>
                         <i class="bi bi-chevron-right text-secondary"></i>
                     </a>
+                    @if(auth()->user()->role !== 'Operational Staff')
                     <a href="/?page_name=employee&id={{ $employee->id }}&tab=payroll" class="btn btn-outline-secondary text-start d-flex justify-content-between align-items-center">
                         <span><i class="bi bi-file-earmark-text me-2 text-primary"></i>View Payroll History</span>
                         <i class="bi bi-chevron-right text-secondary"></i>
                     </a>
+                    @endif
                     @if(in_array(auth()->user()->role, ['Administrator / Owner', 'Manager']))
                         <button type="button" class="btn btn-outline-primary text-start" data-bs-toggle="modal" data-bs-target="#editProfileModal">
                             <i class="bi bi-pencil me-2"></i>Update Employee Details
@@ -287,7 +291,7 @@
                     @endphp
                     @for($d = 1; $d <= $daysInMonth; $d++)
                         @php
-                            $currDate = \Carbon\Carbon::createFromFormat('Y-m', $selectedMonth)->startOfMonth()->addDays($d - 1);
+                            $currDate = $startDay->copy()->addDays($d - 1);
                             $dateStr = $currDate->toDateString();
                             $record = $monthAttendances->get($dateStr);
                             $isFuture = $currDate->gt(today());

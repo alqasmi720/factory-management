@@ -13,8 +13,8 @@ class PartyController extends Controller
     {
         abort_unless(in_array($type,['customer','supplier']),404); $table=$type.'s';
         $v=$request->validate(['name'=>'required|string|max:160','business_name'=>'nullable|string|max:160','phone'=>'nullable|string|max:60','address'=>'nullable|string|max:2000','notes'=>'nullable|string|max:4000']);
-        if ($request->id) { $before=(array)DB::table($table)->where('id',$request->id)->first() ?? abort(404); DB::table($table)->where('id',$request->id)->update($v+['updated_at'=>now()]); $id=$request->id; $audit->record('updated',$type,$id,$before,$v); }
-        else { $id=DB::transaction(function()use($table,$type,$v){$last=(int)DB::table($table)->lockForUpdate()->max('id')+1; return DB::table($table)->insertGetId($v+['code'=>strtoupper(substr($type,0,3)).'-'.str_pad((string)$last,4,'0',STR_PAD_LEFT),'created_at'=>now(),'updated_at'=>now()]);}); $audit->record('created',$type,$id,null,$v); }
+        if ($request->id) { $row=DB::table($table)->where('id',$request->id)->first() ?? abort(404); $before=(array)$row; DB::table($table)->where('id',$request->id)->update($v+['updated_at'=>now()]); $id=$request->id; $audit->record('updated',$type,$id,$before,$v); }
+        else { $id=DB::transaction(function()use($table,$type,$v){$last=(int)DB::table($table)->lockForUpdate()->max('id')+1;$code=strtoupper(substr($type,0,3)).'-'.str_pad((string)$last,4,'0',STR_PAD_LEFT);while(DB::table($table)->where('code',$code)->exists()){$last++;$code=strtoupper(substr($type,0,3)).'-'.str_pad((string)$last,4,'0',STR_PAD_LEFT);} return DB::table($table)->insertGetId($v+['code'=>$code,'created_at'=>now(),'updated_at'=>now()]);}); $audit->record('created',$type,$id,null,$v); }
         return redirect('/?page_name='.$type.'&id='.$id)->with('success',ucfirst($type).' saved successfully.');
     }
 
@@ -71,11 +71,17 @@ class PartyController extends Controller
             $data['rowStats'] = $rowStats;
                 }
         if ($page === 'customer') {
-            $data['record']=DB::table('customers')->where('id',$request->id)->first() ?? abort(404); $data['orders']=DB::table('orders')->where('customer_id',$request->id)->latest('ordered_at')->get(); $data['payments']=DB::table('customer_payments')->leftJoin('customer_payment_allocations','customer_payment_allocations.customer_payment_id','=','customer_payments.id')->leftJoin('orders','orders.id','=','customer_payment_allocations.order_id')->select('customer_payments.*','orders.number as order_number','customer_payment_allocations.amount as allocated_amount')->where('customer_payments.customer_id',$request->id)->whereNull('customer_payments.voided_at')->latest('paid_at')->get();
-                }
+            $data['record']=DB::table('customers')->where('id',$request->id)->first() ?? abort(404); $data['orders']=DB::table('orders')->where('customer_id',$request->id)->latest('ordered_at')->get();
+            $orderIds=$data['orders']->pluck('id')->all();
+            $data['paidByDoc']=$orderIds?DB::table('customer_payment_allocations as a')->join('customer_payments as p','p.id','=','a.customer_payment_id')->whereIn('a.order_id',$orderIds)->whereNull('p.voided_at')->select('a.order_id',DB::raw('coalesce(sum(a.amount),0) as paid'))->groupBy('a.order_id')->pluck('paid','a.order_id')->all():[];
+            $data['payments']=DB::table('customer_payments')->leftJoin('customer_payment_allocations','customer_payment_allocations.customer_payment_id','=','customer_payments.id')->leftJoin('orders','orders.id','=','customer_payment_allocations.order_id')->select('customer_payments.*','orders.number as order_number','customer_payment_allocations.amount as allocated_amount')->where('customer_payments.customer_id',$request->id)->whereNull('customer_payments.voided_at')->latest('paid_at')->get();
+        }
         if ($page === 'supplier') {
-            $data['record']=DB::table('suppliers')->where('id',$request->id)->first() ?? abort(404); $data['purchases']=DB::table('purchases')->where('supplier_id',$request->id)->latest('purchased_at')->get(); $data['payments']=DB::table('supplier_payments')->leftJoin('supplier_payment_allocations','supplier_payment_allocations.supplier_payment_id','=','supplier_payments.id')->leftJoin('purchases','purchases.id','=','supplier_payment_allocations.purchase_id')->select('supplier_payments.*','purchases.number as purchase_number','supplier_payment_allocations.amount as allocated_amount')->where('supplier_payments.supplier_id',$request->id)->whereNull('supplier_payments.voided_at')->latest('paid_at')->get();
-                }
+            $data['record']=DB::table('suppliers')->where('id',$request->id)->first() ?? abort(404); $data['purchases']=DB::table('purchases')->where('supplier_id',$request->id)->latest('purchased_at')->get();
+            $purchaseIds=$data['purchases']->pluck('id')->all();
+            $data['paidByDoc']=$purchaseIds?DB::table('supplier_payment_allocations as a')->join('supplier_payments as p','p.id','=','a.supplier_payment_id')->whereIn('a.purchase_id',$purchaseIds)->whereNull('p.voided_at')->select('a.purchase_id',DB::raw('coalesce(sum(a.amount),0) as paid'))->groupBy('a.purchase_id')->pluck('paid','a.purchase_id')->all():[];
+            $data['payments']=DB::table('supplier_payments')->leftJoin('supplier_payment_allocations','supplier_payment_allocations.supplier_payment_id','=','supplier_payments.id')->leftJoin('purchases','purchases.id','=','supplier_payment_allocations.purchase_id')->select('supplier_payments.*','purchases.number as purchase_number','supplier_payment_allocations.amount as allocated_amount')->where('supplier_payments.supplier_id',$request->id)->whereNull('supplier_payments.voided_at')->latest('paid_at')->get();
+        }
         if ($page === 'new-customer' || $page === 'new-supplier') { $data['record']=$request->id ? DB::table($page==='new-customer'?'customers':'suppliers')->where('id',$request->id)->first() ?? abort(404) : null;         }
         return $data;
     }

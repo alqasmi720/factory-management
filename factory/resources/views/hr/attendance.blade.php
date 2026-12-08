@@ -215,7 +215,16 @@
 
                                         {{-- Custom time edit button --}}
                                         <button type="button" class="btn btn-sm btn-light border text-secondary" title="Edit Times"
-                                            onclick="openTimeModal({{ $emp->id }}, '{{ addslashes($emp->name) }}', '{{ $selectedDate }}', '{{ $att?->status ?? 'Present' }}', '{{ $att?->checked_in_at ? \Carbon\Carbon::parse($att->checked_in_at)->format('H:i') : '' }}', '{{ $att?->checked_out_at ? \Carbon\Carbon::parse($att->checked_out_at)->format('H:i') : '' }}', '{{ addslashes($att?->notes ?? '') }}')">
+                                            data-time="{{ json_encode([
+                                                'empId' => $emp->id,
+                                                'name' => $emp->name,
+                                                'date' => $selectedDate,
+                                                'status' => $att?->status ?? 'Present',
+                                                'checkIn' => $att?->checked_in_at ? \Carbon\Carbon::parse($att->checked_in_at)->format('H:i') : '',
+                                                'checkOut' => $att?->checked_out_at ? \Carbon\Carbon::parse($att->checked_out_at)->format('H:i') : '',
+                                                'notes' => $att?->notes ?? '',
+                                            ]) }}"
+                                            onclick="openTimeModal(JSON.parse(this.dataset.time))">
                                             <i class="bi bi-clock-history"></i>
                                         </button>
                                     @else
@@ -239,7 +248,7 @@
                                     @endif
 
                                     @if($att)
-                                        <form method="post" action="/employees/{{ $emp->id }}/attendance" onsubmit="return confirm('Clear attendance record for {{ $emp->name }}?')">
+                                        <form method="post" action="/employees/{{ $emp->id }}/attendance" data-confirm="{{ 'Clear attendance record for ' . $emp->name . '?' }}" onsubmit="return confirm(this.dataset.confirm)">
                                             @csrf
                                             <input type="hidden" name="work_date" value="{{ $selectedDate }}">
                                             <input type="hidden" name="action" value="clear">
@@ -307,14 +316,14 @@
     </div>
 
     <script>
-    function openTimeModal(empId, name, date, status, checkIn, checkOut, notes) {
-        document.getElementById('customTimeForm').action = '/employees/' + empId + '/attendance';
-        document.getElementById('modalEmpTitle').textContent = 'Attendance Times: ' + name;
-        document.getElementById('modalWorkDate').value = date;
-        document.getElementById('modalStatus').value = status;
-        document.getElementById('modalCheckIn').value = checkIn;
-        document.getElementById('modalCheckOut').value = checkOut;
-        document.getElementById('modalNotes').value = notes;
+    function openTimeModal(data) {
+        document.getElementById('customTimeForm').action = '/employees/' + data.empId + '/attendance';
+        document.getElementById('modalEmpTitle').textContent = 'Attendance Times: ' + data.name;
+        document.getElementById('modalWorkDate').value = data.date;
+        document.getElementById('modalStatus').value = data.status;
+        document.getElementById('modalCheckIn').value = data.checkIn;
+        document.getElementById('modalCheckOut').value = data.checkOut;
+        document.getElementById('modalNotes').value = data.notes;
         const modal = new bootstrap.Modal(document.getElementById('customTimeModal'));
         modal.show();
     }

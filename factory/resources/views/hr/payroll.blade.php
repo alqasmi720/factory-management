@@ -316,18 +316,20 @@
 function adjustDates(type) {
     const start = document.getElementById('genStartDate');
     const end = document.getElementById('genEndDate');
+    const now = new Date();
+    const fmtDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     if (type === 'weekly') {
-        const now = new Date();
-        const first = new Date(now.setDate(now.getDate() - now.getDay() + 1));
-        const last = new Date(now.setDate(now.getDate() - now.getDay() + 7));
-        start.value = first.toISOString().split('T')[0];
-        end.value = last.toISOString().split('T')[0];
+        const day = now.getDay();
+        const diffToMonday = day === 0 ? -6 : 1 - day;
+        const first = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday);
+        const last = new Date(first.getFullYear(), first.getMonth(), first.getDate() + 6);
+        start.value = fmtDate(first);
+        end.value = fmtDate(last);
     } else {
-        const now = new Date();
         const first = new Date(now.getFullYear(), now.getMonth(), 1);
         const last = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-        start.value = first.toISOString().split('T')[0];
-        end.value = last.toISOString().split('T')[0];
+        start.value = fmtDate(first);
+        end.value = fmtDate(last);
     }
 }
 </script>

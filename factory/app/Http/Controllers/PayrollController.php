@@ -7,6 +7,7 @@ use App\Models\EmployeeAttendance;
 use App\Models\Payroll;
 use App\Models\Payslip;
 use App\Services\AuditLogger;
+use App\Services\DocumentNumber;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -14,52 +15,51 @@ use Illuminate\Support\Facades\DB;
 
 class PayrollController extends Controller
 {
-    public function generate(Request $request, AuditLogger $audit)
+    public function generate(Request $request, AuditLogger $audit, DocumentNumber $numbers)
     {
         $validated = $request->validate([
             'employee_id' => 'required|string', // numeric employee id or 'all'
             'period_type' => 'required|in:weekly,monthly',
             'period_start' => 'required|date',
             'period_end' => 'required|date|after_or_equal:period_start',
-            'bonuses' => 'nullable|numeric|min:0',
-            'deductions' => 'nullable|numeric|min:0',
+            'bonuses' => 'nullable|numeric|min:0|max:999999999999.99|decimal:0,2',
+            'deductions' => 'nullable|numeric|min:0|max:999999999999.99|decimal:0,2',
             'notes' => 'nullable|string|max:1000',
         ]);
 
         $periodType = $validated['period_type'];
         $start = Carbon::parse($validated['period_start'])->startOfDay();
         $end = Carbon::parse($validated['period_end'])->endOfDay();
-        $bonuses = (float)($validated['bonuses'] ?? 0);
-        $deductions = (float)($validated['deductions'] ?? 0);
+        $bonuses = number_format((float)($validated['bonuses'] ?? 0), 2, '.', '');
+        $deductions = number_format((float)($validated['deductions'] ?? 0), 2, '.', '');
 
         if ($validated['employee_id'] === 'all') {
             $employees = Employee::where('status', 'active')
                 ->where('pay_type', $periodType)
                 ->get();
-
-            if ($employees->isEmpty()) {
-                // If none match pay_type, fetch all active employees
-                $employees = Employee::where('status', 'active')->get();
-            }
         } else {
-            $employees = Employee::where('id', (int)$validated['employee_id'])->get();
+            if (!ctype_digit((string)$validated['employee_id'])) {
+                return back()->withErrors(['error' => 'Invalid employee selected.']);
+            }
+            $employees = Employee::where('id', (int)$validated['employee_id'])
+                ->where('status', 'active')
+                ->get();
         }
 
         if ($employees->isEmpty()) {
-            return back()->withErrors(['error' => 'No eligible active employees found for the selected criteria.']);
+            return back()->withErrors(['error' => "No eligible active employees found for {$periodType} payroll."]);
         }
 
         $generatedCount = 0;
 
-        DB::transaction(function () use ($employees, $periodType, $start, $end, $bonuses, $deductions, $validated, $audit, &$generatedCount) {
+        DB::transaction(function () use ($employees, $periodType, $start, $end, $bonuses, $deductions, $validated, $numbers, &$generatedCount) {
             foreach ($employees as $employee) {
-                // Check if payroll already exists for this exact period
                 $existing = Payroll::where('employee_id', $employee->id)
                     ->whereDate('period_start', $start->toDateString())
                     ->whereDate('period_end', $end->toDateString())
+                    ->lockForUpdate()
                     ->first();
 
-                // Compute attendance summary for the period
                 $attendances = EmployeeAttendance::where('employee_id', $employee->id)
                     ->whereDate('work_date', '>=', $start->toDateString())
                     ->whereDate('work_date', '<=', $end->toDateString())
@@ -78,16 +78,16 @@ class PayrollController extends Controller
                     'total_working_hours' => round($totalHours, 2),
                 ];
 
-                // Snapshot basic pay
-                $basicPay = (float)$employee->pay_amount;
-
-                // Net pay calculation: basic + bonuses - deductions
-                $netPay = max(0, $basicPay + $bonuses - $deductions);
+                $basicPay = number_format((float)$employee->pay_amount, 2, '.', '');
+                $grossPay = bcadd($basicPay, $bonuses, 2);
+                $netPay = bcsub($grossPay, $deductions, 2);
+                if (bccomp($netPay, '0.00', 2) < 0) {
+                    $netPay = '0.00';
+                }
 
                 if ($existing) {
-                    // Update existing un-paid payroll if regenerated
                     if ($existing->payment_status === 'Paid') {
-                        continue; // Do not overwrite paid payroll
+                        continue;
                     }
                     $existing->update([
                         'basic_pay' => $basicPay,
@@ -99,8 +99,7 @@ class PayrollController extends Controller
                     ]);
                     $payroll = $existing;
                 } else {
-                    $nextSeq = (int)DB::table('payrolls')->lockForUpdate()->max('id') + 1;
-                    $payrollNumber = 'PAY-' . now()->format('Ym') . '-' . str_pad((string)$nextSeq, 4, '0', STR_PAD_LEFT);
+                    $payrollNumber = $numbers->next('payroll', 'PAY');
 
                     $payroll = Payroll::create([
                         'payroll_number' => $payrollNumber,
@@ -123,15 +122,13 @@ class PayrollController extends Controller
                     $employee->recordHistory(
                         'payroll_generated',
                         'Payroll Generated',
-                        "Payroll {$payroll->payroll_number} for {$start->format('d M')} to {$end->format('d M Y')} (Net: PKR " . number_format($netPay, 2) . ") was generated."
+                        "Payroll {$payroll->payroll_number} for {$start->format('d M')} to {$end->format('d M Y')} (Net: PKR " . number_format((float)$netPay, 2) . ") was generated."
                     );
                 }
 
-                // Ensure a payslip record is linked
                 $payslip = Payslip::firstOrNew(['payroll_id' => $payroll->id]);
                 if (!$payslip->exists) {
-                    $payslipSeq = (int)DB::table('payslips')->lockForUpdate()->max('id') + 1;
-                    $payslip->payslip_number = 'PSL-' . now()->format('Ym') . '-' . str_pad((string)$payslipSeq, 4, '0', STR_PAD_LEFT);
+                    $payslip->payslip_number = $numbers->next('payslip', 'PSL');
                     $payslip->employee_id = $employee->id;
                     $payslip->generated_at = now();
                 }
@@ -160,15 +157,17 @@ class PayrollController extends Controller
 
     public function markPaid(Request $request, int $id, AuditLogger $audit)
     {
-        $payroll = Payroll::with('employee')->findOrFail($id);
-
         $validated = $request->validate([
             'paid_at' => 'required|date',
             'payment_method' => 'required|string|max:40',
             'notes' => 'nullable|string|max:1000',
         ]);
 
-        DB::transaction(function () use ($payroll, $validated, $audit) {
+        $payroll = DB::transaction(function () use ($id, $validated) {
+            $payroll = Payroll::with('employee')->where('id', $id)->lockForUpdate()->firstOrFail();
+            abort_if($payroll->payment_status === 'Paid', 422, 'This payroll record has already been marked as paid.');
+            abort_if($payroll->status === 'Cancelled', 422, 'Cancelled payroll cannot be marked as paid.');
+
             $payroll->update([
                 'payment_status' => 'Paid',
                 'status' => 'Paid',
@@ -178,12 +177,11 @@ class PayrollController extends Controller
                 'notes' => $validated['notes'] ?? $payroll->notes,
             ]);
 
-            // Insert into employee_payments to maintain backward compatibility with financial ledger
             DB::table('employee_payments')->insert([
                 'employee_id' => $payroll->employee_id,
                 'paid_at' => $validated['paid_at'],
                 'amount' => $payroll->net_pay,
-                'notes' => 'Payroll: ' . $payroll->payroll_number . ($validated['notes'] ? ' - ' . $validated['notes'] : ''),
+                'notes' => 'Payroll: ' . $payroll->payroll_number . (!empty($validated['notes']) ? ' - ' . $validated['notes'] : ''),
                 'recorded_by' => auth()->id(),
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -192,8 +190,10 @@ class PayrollController extends Controller
             $payroll->employee->recordHistory(
                 'payment_recorded',
                 'Salary Paid',
-                "Paid PKR " . number_format($payroll->net_pay, 2) . " via {$validated['payment_method']} for payroll {$payroll->payroll_number}."
+                "Paid PKR " . number_format((float)$payroll->net_pay, 2) . " via {$validated['payment_method']} for payroll {$payroll->payroll_number}."
             );
+
+            return $payroll;
         });
 
         $audit->record('payroll_paid', 'payroll', $payroll->id, null, [
@@ -229,10 +229,6 @@ class PayrollController extends Controller
         return $pdf->download('payslip-' . $payroll->payroll_number . '.pdf');
     }
 
-
-
-
-
     public function prepareWorkspace(Request $request, string $page, array $data): array
     {
         if ($page === 'payroll') {
@@ -267,7 +263,7 @@ class PayrollController extends Controller
 
             $data['pendingUnpaidTotal'] = (float)\App\Models\Payroll::where('payment_status', 'Unpaid')->sum('net_pay');
             $data['totalPaidOverall'] = (float)\App\Models\Payroll::where('payment_status', 'Paid')->sum('net_pay');
-                }
+        }
         return $data;
     }
 }

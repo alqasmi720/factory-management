@@ -29,77 +29,79 @@ class EmployeeController extends Controller
             'joining_date' => 'nullable|date',
             'status' => 'required|in:active,inactive',
             'pay_type' => 'required|in:weekly,monthly',
-            'pay_amount' => 'required|numeric|min:0',
+            'pay_amount' => 'required|numeric|min:0|max:999999999999.99|decimal:0,2',
             'notes' => 'nullable|string|max:4000',
         ]);
 
         if ($id) {
             $employee = Employee::findOrFail($id);
             $before = $employee->toArray();
+            $oldPhoto = $employee->photo;
+            $newPhotoPath = $request->hasFile('photo') ? $request->file('photo')->store('employees', 'public') : null;
 
-            // Handle photo upload
-            if ($request->hasFile('photo')) {
-                if ($employee->photo && Storage::disk('public')->exists($employee->photo)) {
-                    Storage::disk('public')->delete($employee->photo);
+            DB::transaction(function () use ($employee, $validated, $newPhotoPath, $audit, $before) {
+                if ($newPhotoPath) {
+                    $employee->photo = $newPhotoPath;
                 }
-                $photoPath = $request->file('photo')->store('employees', 'public');
-                $employee->photo = $photoPath;
-            }
 
-            // Detect key changes for timeline history
-            $historyEvents = [];
-            $newDeptId = $validated['department_id'] ?? null;
-            if ($employee->department_id != $newDeptId) {
-                $oldDept = $employee->department?->name ?: 'None';
-                $newDept = $newDeptId ? Department::find($newDeptId)?->name : 'None';
-                $historyEvents[] = ['department_change', 'Department Transfer', "Department changed from {$oldDept} to {$newDept}"];
-            }
-            $newPos = $validated['position'] ?? null;
-            if ($employee->position != $newPos) {
-                $oldPos = $employee->position ?: 'None';
-                $historyEvents[] = ['position_change', 'Position / Role Updated', "Position updated from {$oldPos} to " . ($newPos ?: 'None')];
-            }
-            if (bccomp((string)$employee->pay_amount, (string)$validated['pay_amount'], 2) !== 0 || $employee->pay_type !== $validated['pay_type']) {
-                $historyEvents[] = [
-                    'salary_change',
-                    'Pay Rate Changed',
-                    "Pay updated from PKR {$employee->pay_amount} ({$employee->pay_type}) to PKR {$validated['pay_amount']} ({$validated['pay_type']})"
-                ];
-            }
-            if ($employee->status != $validated['status']) {
-                $historyEvents[] = [
-                    'status_change',
-                    'Employment Status Changed',
-                    "Employee marked as " . ucfirst($validated['status'])
-                ];
-            }
+                $historyEvents = [];
+                $newDeptId = $validated['department_id'] ?? null;
+                if ($employee->department_id != $newDeptId) {
+                    $oldDept = $employee->department?->name ?: 'None';
+                    $newDept = $newDeptId ? Department::find($newDeptId)?->name : 'None';
+                    $historyEvents[] = ['department_change', 'Department Transfer', "Department changed from {$oldDept} to {$newDept}"];
+                }
+                $newPos = $validated['position'] ?? null;
+                if ($employee->position != $newPos) {
+                    $oldPos = $employee->position ?: 'None';
+                    $historyEvents[] = ['position_change', 'Position / Role Updated', "Position updated from {$oldPos} to " . ($newPos ?: 'None')];
+                }
+                if (bccomp((string)$employee->pay_amount, (string)$validated['pay_amount'], 2) !== 0 || $employee->pay_type !== $validated['pay_type']) {
+                    $historyEvents[] = [
+                        'salary_change',
+                        'Pay Rate Changed',
+                        "Pay updated from PKR {$employee->pay_amount} ({$employee->pay_type}) to PKR {$validated['pay_amount']} ({$validated['pay_type']})"
+                    ];
+                }
+                if ($employee->status != $validated['status']) {
+                    $historyEvents[] = [
+                        'status_change',
+                        'Employment Status Changed',
+                        "Employee marked as " . ucfirst($validated['status'])
+                    ];
+                }
 
-            $employee->fill([
-                'employee_code' => $validated['employee_code'] ?: $employee->employee_code,
-                'name' => $validated['name'],
-                'father_name' => $validated['father_name'] ?? null,
-                'cnic' => $validated['cnic'] ?? null,
-                'phone' => $validated['phone'] ?? null,
-                'address' => $validated['address'] ?? null,
-                'position' => $validated['position'] ?? null,
-                'role' => $validated['position'] ?? null,
-                'department_id' => $validated['department_id'] ?? null,
-                'joining_date' => $validated['joining_date'] ?? null,
-                'joined_at' => $validated['joining_date'] ?? null,
-                'status' => $validated['status'],
-                'active' => ($validated['status'] === 'active'),
-                'pay_type' => $validated['pay_type'],
-                'pay_amount' => $validated['pay_amount'],
-                'weekly_pay' => ($validated['pay_type'] === 'weekly' ? $validated['pay_amount'] : 0),
-                'notes' => $validated['notes'] ?? null,
-            ]);
-            $employee->save();
+                $employee->fill([
+                    'employee_code' => $validated['employee_code'] ?: $employee->employee_code,
+                    'name' => $validated['name'],
+                    'father_name' => $validated['father_name'] ?? null,
+                    'cnic' => $validated['cnic'] ?? null,
+                    'phone' => $validated['phone'] ?? null,
+                    'address' => $validated['address'] ?? null,
+                    'position' => $validated['position'] ?? null,
+                    'role' => $validated['position'] ?? null,
+                    'department_id' => $validated['department_id'] ?? null,
+                    'joining_date' => $validated['joining_date'] ?? null,
+                    'joined_at' => $validated['joining_date'] ?? null,
+                    'status' => $validated['status'],
+                    'active' => ($validated['status'] === 'active'),
+                    'pay_type' => $validated['pay_type'],
+                    'pay_amount' => $validated['pay_amount'],
+                    'weekly_pay' => ($validated['pay_type'] === 'weekly' ? $validated['pay_amount'] : 0),
+                    'notes' => $validated['notes'] ?? null,
+                ]);
+                $employee->save();
 
-            foreach ($historyEvents as [$type, $title, $desc]) {
-                $employee->recordHistory($type, $title, $desc);
+                foreach ($historyEvents as [$type, $title, $desc]) {
+                    $employee->recordHistory($type, $title, $desc);
+                }
+
+                $audit->record('updated', 'employee', $employee->id, $before, $validated);
+            });
+
+            if ($newPhotoPath && $oldPhoto && Storage::disk('public')->exists($oldPhoto)) {
+                Storage::disk('public')->delete($oldPhoto);
             }
-
-            $audit->record('updated', 'employee', $employee->id, $before, $validated);
 
             return redirect('/?page_name=employee&id=' . $employee->id)->with('success', 'Employee profile updated successfully.');
         }
@@ -196,15 +198,6 @@ class EmployeeController extends Controller
         return redirect('/?page_name=employees')->with('success', "Employee '{$employee->name}' deleted.");
     }
 
-    public function saveEmployee(Request $request, AuditLogger $audit)
-    {
-        $v=$request->validate(['name'=>'required|string|max:160','phone'=>'nullable|string|max:60','role'=>'nullable|string|max:120','joined_at'=>'nullable|date','weekly_pay'=>'required|numeric|min:0|decimal:0,2']);
-        $id=DB::table('employees')->insertGetId($v+['active'=>true,'created_at'=>now(),'updated_at'=>now()]);
-        $audit->record('created','employee',$id,null,$v);
-        return redirect('/?page_name=employees')->with('success','Employee added.');
-    }
-
-
     public function prepareWorkspace(Request $request, string $page, array $data): array
     {
         if ($page === 'employees') {
@@ -268,12 +261,14 @@ class EmployeeController extends Controller
             $id = $request->query('id');
             $employee = \App\Models\Employee::with('department')->where('id', $id)->first() ?? abort(404);
             $tab = $request->query('tab', 'overview');
+            abort_if($tab === 'payroll' && $request->user()->role === 'Operational Staff', 403);
             $data['employee'] = $employee;
             $data['tab'] = $tab;
             $data['departments'] = \App\Models\Department::orderBy('name')->get();
 
             if ($tab === 'attendance') {
-                $monthStr = $request->query('month', now()->format('Y-m'));
+                $rawMonth = (string)$request->query('month', now()->format('Y-m'));
+                $monthStr = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $rawMonth) ? $rawMonth : now()->format('Y-m');
                 $monthDate = \Carbon\Carbon::createFromFormat('Y-m', $monthStr)->startOfMonth();
                 $monthStart = $monthDate->copy()->startOfMonth();
                 $monthEnd = $monthDate->copy()->endOfMonth();

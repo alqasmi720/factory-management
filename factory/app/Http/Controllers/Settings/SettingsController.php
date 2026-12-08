@@ -17,6 +17,10 @@ class SettingsController extends Controller
             'value'=>'nullable|string|max:1000'
         ]);
         if($v['key']==='timezone')$request->validate(['value'=>'required|timezone']);
+        if($v['key']==='attendance_method')$request->validate(['value'=>'required|in:check_in_out,present_absent']);
+        if($v['key']==='standard_working_hours')$request->validate(['value'=>'required|numeric|min:1|max:24']);
+        if(in_array($v['key'],['work_start_time','work_end_time'],true))$request->validate(['value'=>'required|date_format:H:i']);
+        if($v['key']==='currency')$request->validate(['value'=>'required|string|max:16']);
         $before=DB::table('business_settings')->where('key',$v['key'])->value('value');
         DB::table('business_settings')->updateOrInsert(['key'=>$v['key']],['value'=>$v['value']??'','updated_at'=>now(),'created_at'=>now()]);
         $audit->record('setting_changed','business_setting',null,['key'=>$v['key'],'value'=>$before],$v);

@@ -24,7 +24,8 @@
     <div class="col-md-4">
         <div class="card metric">
             <div class="metric-top">Outstanding<span class="metric-icon tint-amber"><i class="bi bi-wallet2"></i></span></div>
-            <div class="metric-value">PKR {{number_format(max(0,$record->total-$paid),2)}}</div>
+            @php($orderBalance = bccomp((string)$record->total, (string)$paid, 2) > 0 ? bcsub((string)$record->total, (string)$paid, 2) : '0.00')
+            <div class="metric-value">PKR {{number_format((float)$orderBalance,2)}}</div>
         </div>
     </div>
 </div>@endif
@@ -125,12 +126,14 @@
                 <div class="detail-value">{{$record->notes?:'No notes'}}</div>
             </div>
         </div>
+        @if(auth()->user()->role!=="Operational Staff")
         <div class="card p-4">
             <h2 class="section-title">Invoice</h2>
             <p class="section-sub mb-3">Print or save this order detail as a PDF.</p><a class="btn btn-outline-primary w-100 mb-2" href="/documents/orders/{{$record->id}}/invoice.pdf"><i class="bi bi-file-pdf me-1"></i>Download invoice PDF</a>
             <button class="btn btn-outline-secondary w-100"
             onclick="window.print()"><i class="bi bi-printer me-1"></i>Print order details</button>
         </div>
+        @endif
     </div>
 </div>
 @if(auth()->user()->role!=="Operational Staff")

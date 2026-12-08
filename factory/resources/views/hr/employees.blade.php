@@ -146,25 +146,26 @@
                     </a>
                     @if(in_array(auth()->user()->role, ['Administrator / Owner', 'Manager']))
                         <button type="button" class="btn btn-sm btn-outline-secondary" title="Edit Employee" style="border-radius: 6px;"
-                            onclick="openEditEmployeeModal({
-                                id: {{ $emp->id }},
-                                employee_code: '{{ addslashes($emp->employee_code ?? '') }}',
-                                name: '{{ addslashes($emp->name) }}',
-                                father_name: '{{ addslashes($emp->father_name ?? '') }}',
-                                cnic: '{{ addslashes($emp->cnic ?? '') }}',
-                                phone: '{{ addslashes($emp->phone ?? '') }}',
-                                address: '{{ addslashes($emp->address ?? '') }}',
-                                position: '{{ addslashes($emp->position ?? $emp->role ?? '') }}',
-                                department_id: '{{ $emp->department_id }}',
-                                joining_date: '{{ $emp->joining_date?->format('Y-m-d') ?? $emp->joined_at?->format('Y-m-d') ?? '' }}',
-                                status: '{{ $emp->status }}',
-                                pay_type: '{{ $emp->pay_type }}',
-                                pay_amount: '{{ $emp->pay_amount ?: $emp->weekly_pay }}',
-                                notes: '{{ addslashes($emp->notes ?? '') }}'
-                            })">
+                            data-employee="{{ json_encode([
+                                'id' => $emp->id,
+                                'employee_code' => $emp->employee_code ?? '',
+                                'name' => $emp->name,
+                                'father_name' => $emp->father_name ?? '',
+                                'cnic' => $emp->cnic ?? '',
+                                'phone' => $emp->phone ?? '',
+                                'address' => $emp->address ?? '',
+                                'position' => $emp->position ?? $emp->role ?? '',
+                                'department_id' => (string)($emp->department_id ?? ''),
+                                'joining_date' => $emp->joining_date?->format('Y-m-d') ?? $emp->joined_at?->format('Y-m-d') ?? '',
+                                'status' => $emp->status,
+                                'pay_type' => $emp->pay_type,
+                                'pay_amount' => (string)($emp->pay_amount ?: $emp->weekly_pay),
+                                'notes' => $emp->notes ?? '',
+                            ]) }}"
+                            onclick="openEditEmployeeModal(JSON.parse(this.dataset.employee))">
                             <i class="bi bi-pencil"></i>
                         </button>
-                        <form method="post" action="/employees/{{ $emp->id }}/toggle-status" class="d-inline" onsubmit="return confirm('Change status of {{ $emp->name }} to {{ $emp->status === 'active' ? 'Inactive' : 'Active' }}?')">
+                        <form method="post" action="/employees/{{ $emp->id }}/toggle-status" class="d-inline" data-confirm="{{ 'Change status of ' . $emp->name . ' to ' . ($emp->status === 'active' ? 'Inactive' : 'Active') . '?' }}" onsubmit="return confirm(this.dataset.confirm)">
                             @csrf
                             <button type="submit" class="btn btn-sm {{ $emp->status === 'active' ? 'btn-outline-danger' : 'btn-outline-success' }}" title="{{ $emp->status === 'active' ? 'Deactivate' : 'Activate' }}" style="border-radius: 6px;">
                                 <i class="bi {{ $emp->status === 'active' ? 'bi-person-x' : 'bi-person-check' }}"></i>

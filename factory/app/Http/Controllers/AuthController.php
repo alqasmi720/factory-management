@@ -11,7 +11,7 @@ class AuthController extends Controller
     {
         $credentials=$request->validate(['email'=>'required|email','password'=>'required|string']);
         if (!Auth::attempt($credentials, $request->boolean('remember'))) { return back()->withErrors(['email'=>'The sign-in details were not recognized.'])->onlyInput('email'); }
-        if (!auth()->user()->active) { Auth::logout(); return back()->withErrors(['email'=>'This staff account is inactive.']); }
+        if (!auth()->user()->active) { Auth::logout(); $request->session()->invalidate(); $request->session()->regenerateToken(); return back()->withErrors(['email'=>'This staff account is inactive.'])->onlyInput('email'); }
         $request->session()->regenerate(); return redirect()->intended('/');
     }
     public function logout(Request $request)

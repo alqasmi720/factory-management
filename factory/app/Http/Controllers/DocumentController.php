@@ -41,7 +41,7 @@ class DocumentController extends Controller
     {
         $supplier=DB::table('suppliers')->where('id',$id)->first() ?? abort(404);
         $from=$request->date('from')?->startOfDay(); $to=$request->date('to')?->endOfDay();
-        $charges=DB::table('purchases')->where('supplier_id',$id)->get()->map(fn($r)=>(object)['date'=>$r->purchased_at,'reference'=>$r->number,'description'=>$r->description,'debit'=>(string)$r->total,'credit'=>'0.00']);
+        $charges=DB::table('purchases')->where('supplier_id',$id)->where('status','Open')->get()->map(fn($r)=>(object)['date'=>$r->purchased_at,'reference'=>$r->number,'description'=>$r->description,'debit'=>(string)$r->total,'credit'=>'0.00']);
         $payments=DB::table('supplier_payments')->where('supplier_id',$id)->whereNull('voided_at')->get()->map(fn($r)=>(object)['date'=>$r->paid_at,'reference'=>$r->number,'description'=>'Payment · '.$r->method,'debit'=>'0.00','credit'=>(string)$r->amount]);
         [$entries,$opening]=$this->statementPeriod($charges->concat($payments),$supplier->opening_balance,$from,$to);
         return view('documents.statement', ['party'=>$supplier,'type'=>'Supplier statement','entries'=>$entries,'opening'=>$opening,'from'=>$from,'to'=>$to]);

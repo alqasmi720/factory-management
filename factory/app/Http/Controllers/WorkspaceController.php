@@ -12,8 +12,8 @@ class WorkspaceController extends Controller
     {
         abort_unless($request->user() && $request->user()->active, 403, 'Your staff account is inactive.');
         $page = $request->query('page_name', 'dashboard');
-        if ($request->user()->role==='Operational Staff' && in_array($page,['customers','customer','suppliers','supplier','products','product','new-product','edit-product','reports','transactions','audit','settings','users','imports','expenses','departments','payroll'])) abort(403);
-        if ($request->user()->role==='Accounts Staff' && in_array($page,['departments','users','settings','audit','imports','backup','new-product','edit-product'])) abort(403);
+        if ($request->user()->role==='Operational Staff' && in_array($page,['customers','customer','new-customer','suppliers','supplier','new-supplier','products','product','new-product','edit-product','new-order','edit-order','reports','transactions','allocate','purchases','new-purchase','audit','settings','users','imports','expenses','departments','payroll'])) abort(403);
+        if ($request->user()->role==='Accounts Staff' && in_array($page,['departments','users','settings','audit','imports','backup','new-product','edit-product','new-order','edit-order'])) abort(403);
         if (in_array($page,['users','settings']) && $request->user()->role !== 'Administrator / Owner') abort(403);
         if (in_array($page,['reports','transactions']) && $request->user()->role === 'Operational Staff') abort(403);
         $data = [
