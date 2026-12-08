@@ -15,61 +15,43 @@
 {{-- Payroll Summary KPIs --}}
 <div class="row g-3 mb-4">
     <div class="col-6 col-md-3">
-        <div class="card metric">
-            <div class="metric-top"><span>This Week's Disbursements</span><span class="metric-icon tint-teal"><i class="bi bi-wallet2"></i></span></div>
-            <div class="metric-value" style="font-size:22px">PKR {{ number_format($currentWeekTotal, 0) }}</div>
-            <div class="metric-note">Cleared weekly payroll</div>
-        </div>
+        <x-soft.kpi label="This Week's Disbursements" :value="'PKR ' . number_format($currentWeekTotal, 0)" note="Cleared weekly payroll" icon="bi-wallet2" gradient="emerald" />
     </div>
     <div class="col-6 col-md-3">
-        <div class="card metric">
-            <div class="metric-top"><span>This Month's Disbursements</span><span class="metric-icon tint-blue"><i class="bi bi-cash-stack"></i></span></div>
-            <div class="metric-value" style="font-size:22px">PKR {{ number_format($currentMonthTotal, 0) }}</div>
-            <div class="metric-note">Cleared monthly payroll</div>
-        </div>
+        <x-soft.kpi label="This Month's Disbursements" :value="'PKR ' . number_format($currentMonthTotal, 0)" note="Cleared monthly payroll" icon="bi-cash-stack" gradient="info" />
     </div>
     <div class="col-6 col-md-3">
-        <div class="card metric">
-            <div class="metric-top"><span>Unpaid / Pending Salaries</span><span class="metric-icon tint-amber"><i class="bi bi-clock-history"></i></span></div>
-            <div class="metric-value {{ $pendingUnpaidTotal > 0 ? 'text-warning' : '' }}" style="font-size:22px">
-                PKR {{ number_format($pendingUnpaidTotal, 0) }}
-            </div>
-            <div class="metric-note">Generated & awaiting payment</div>
-        </div>
+        <x-soft.kpi label="Unpaid / Pending Salaries" :value="'PKR ' . number_format($pendingUnpaidTotal, 0)" note="Generated & awaiting payment" icon="bi-clock-history" gradient="amber" :valueClass="$pendingUnpaidTotal > 0 ? 'text-warning' : ''" />
     </div>
     <div class="col-6 col-md-3">
-        <div class="card metric">
-            <div class="metric-top"><span>Cumulative Paid Overall</span><span class="metric-icon tint-purple"><i class="bi bi-check-circle"></i></span></div>
-            <div class="metric-value text-success" style="font-size:22px">PKR {{ number_format($totalPaidOverall, 0) }}</div>
-            <div class="metric-note">Historical payroll records</div>
-        </div>
+        <x-soft.kpi label="Cumulative Paid Overall" :value="'PKR ' . number_format($totalPaidOverall, 0)" note="Historical payroll records" icon="bi-check-circle-fill" gradient="indigo" valueClass="text-success" />
     </div>
 </div>
 
 {{-- Filters Card --}}
 <div class="card mb-4">
-    <form method="get" action="/" class="filters d-flex flex-wrap align-items-center gap-2">
+    <form method="get" action="/" class="filters d-flex flex-wrap align-items-end gap-2">
         <input type="hidden" name="page_name" value="payroll">
 
         <div style="min-width: 140px;">
-            <label class="form-label small mb-1">Pay Frequency:</label>
-            <select name="period_type" class="form-select form-select-sm" onchange="this.form.submit()">
+            <label class="form-label mb-1">Pay Frequency</label>
+            <select name="period_type" class="form-select" onchange="this.form.submit()">
                 <option value="">All Types</option>
                 <option value="weekly" {{ request('period_type') === 'weekly' ? 'selected' : '' }}>Weekly</option>
                 <option value="monthly" {{ request('period_type') === 'monthly' ? 'selected' : '' }}>Monthly</option>
             </select>
         </div>
         <div style="min-width: 150px;">
-            <label class="form-label small mb-1">Payment Status:</label>
-            <select name="payment_status" class="form-select form-select-sm" onchange="this.form.submit()">
+            <label class="form-label mb-1">Payment Status</label>
+            <select name="payment_status" class="form-select" onchange="this.form.submit()">
                 <option value="">All Statuses</option>
                 <option value="Unpaid" {{ request('payment_status') === 'Unpaid' ? 'selected' : '' }}>Unpaid Only</option>
                 <option value="Paid" {{ request('payment_status') === 'Paid' ? 'selected' : '' }}>Paid Only</option>
             </select>
         </div>
         <div style="min-width: 180px;">
-            <label class="form-label small mb-1">Department:</label>
-            <select name="department_id" class="form-select form-select-sm" onchange="this.form.submit()">
+            <label class="form-label mb-1">Department</label>
+            <select name="department_id" class="form-select" onchange="this.form.submit()">
                 <option value="">All Departments</option>
                 @foreach($departments as $d)
                     <option value="{{ $d->id }}" {{ request('department_id') == $d->id ? 'selected' : '' }}>
@@ -79,8 +61,8 @@
             </select>
         </div>
         <div style="min-width: 200px;">
-            <label class="form-label small mb-1">Employee:</label>
-            <select name="employee_id" class="form-select form-select-sm" onchange="this.form.submit()">
+            <label class="form-label mb-1">Employee</label>
+            <select name="employee_id" class="form-select" onchange="this.form.submit()">
                 <option value="">All Employees</option>
                 @foreach($activeEmployees as $ae)
                     <option value="{{ $ae->id }}" {{ request('employee_id') == $ae->id ? 'selected' : '' }}>
@@ -89,10 +71,10 @@
                 @endforeach
             </select>
         </div>
-        <div class="d-flex align-items-end pt-3">
-            <button type="submit" class="btn btn-sm btn-outline-secondary">Filter</button>
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-outline-secondary">Filter</button>
             @if(request('period_type') || request('payment_status') || request('department_id') || request('employee_id'))
-                <a href="/?page_name=payroll" class="btn btn-sm btn-light ms-1">Reset</a>
+                <a href="/?page_name=payroll" class="btn btn-outline-secondary">Reset</a>
             @endif
         </div>
     </form>
@@ -231,9 +213,8 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="11" class="empty">
-                            <i class="bi bi-cash-stack"></i>
-                            <p>No payroll records found. Click "Generate Payroll" to calculate period earnings.</p>
+                        <td colspan="11" class="p-0">
+                            <x-soft.empty icon="bi-cash-stack" title="No payroll records found" message="Click &quot;Generate Payroll&quot; to calculate period earnings." />
                         </td>
                     </tr>
                 @endforelse

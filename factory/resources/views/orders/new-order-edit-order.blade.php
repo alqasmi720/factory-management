@@ -2,12 +2,13 @@
     <div>
         <h1>{{ $editing ? "Edit order" : "Create an order" }}</h1>
         <p>Enter the customer and product details. The server calculates the total from approved unit prices.</p>
-    </div><a class="btn btn-outline-secondary" href="/?page_name=orders">Back to orders</a>
+    </div>
+    <a class="btn btn-outline-secondary" href="/?page_name=orders"><i class="bi bi-arrow-left"></i>Back to orders</a>
 </div>
 <form method="post" action="{{ $editing ? "/orders/" . $record->id . "/edit" : "/orders" }}" id="orderForm">@csrf
-    <div class="row g-3">
-        <div class="col-xl-8">
-            <div class="card p-4 mb-3">
+    <div class="row g-4 align-items-start">
+        <div class="col-xl-8 d-flex flex-column gap-4">
+            <div class="card p-4">
                 <h2 class="section-title mb-3">1. Order information</h2>
                 <div class="row g-3">
                     <div class="col-md-6">
@@ -32,7 +33,7 @@
                                     <input class="form-control" name="new_customer[business_name]" value="{{old('new_customer.business_name')}}" maxlength="160">
                                 </div>
                             </div>
-                        </details>@endunless @if(!$customersList->count() && !$editing)<small class="text-secondary">No customers yet? Add the customer details above, then save this order.</small>@endif
+                        </details>@endunless @if(!$customersList->count() && !$editing)<small class="text-secondary d-block mt-2">No customers yet? Add the customer details above, then save this order.</small>@endif
                     </div>
                     <div class="col-md-6">
                         <label class="form-label">Expected completion / delivery</label>
@@ -45,24 +46,24 @@
                 </div>
             </div>
             <div class="card p-4">
-                <div class="d-flex justify-content-between align-items-center mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                     <div>
                         <h2 class="section-title mb-0">2. Order items</h2>
                         <p class="section-sub mb-0">Enter specifications, quantity, and factory-approved unit price for each item.</p>
                     </div>
-                    <button type="button" class="btn btn-sm btn-outline-primary" id="addItem"><i class="bi bi-plus-lg me-1"></i>Add item</button>
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="addItem"><i class="bi bi-plus-lg"></i>Add item</button>
                 </div>
                 <div class="notice mb-3"><i class="bi bi-info-circle me-1"></i>Unit prices are manually entered and require factory approval.</div>
                 <div id="orderItems" class="d-flex flex-column gap-3"></div>
             </div>
         </div>
         <div class="col-xl-4">
-            <div class="card p-4 sticky-top" style="top:88px">
+            <div class="card p-4 sticky-top" style="top:92px">
                 <h2 class="section-title mb-3">3. Order summary</h2>
-                <div class="d-flex justify-content-between py-2 border-bottom"><span class="text-secondary">Items total</span><strong id="totalLabel">PKR 0.00</strong></div>
-                <div class="d-flex justify-content-between py-2 border-bottom"><span class="text-secondary">Initial payment</span><strong id="paymentSummaryLabel">PKR 0.00</strong></div>
-                <div class="d-flex justify-content-between py-2 border-bottom"><span>Remaining amount</span><strong id="balanceLabel">PKR 0.00</strong></div>
-                <div class="text-danger small mt-1 d-none" id="balanceError">Initial payment cannot exceed the items total.</div>
+                <div class="d-flex justify-content-between py-2 border-bottom"><span class="text-secondary">Items total</span><strong class="tabular-nums" id="totalLabel">PKR 0.00</strong></div>
+                <div class="d-flex justify-content-between py-2 border-bottom"><span class="text-secondary">Initial payment</span><strong class="tabular-nums" id="paymentSummaryLabel">PKR 0.00</strong></div>
+                <div class="d-flex justify-content-between py-2 border-bottom"><span class="fw-semibold">Remaining amount</span><strong class="tabular-nums" id="balanceLabel">PKR 0.00</strong></div>
+                <div class="text-danger small mt-2 d-none" id="balanceError">Initial payment cannot exceed the items total.</div>
 
                 <h2 class="section-title mt-4 mb-3">4. Initial payment</h2>
                 <div class="mb-3">
@@ -84,7 +85,7 @@
                 </div>
 
                 <h2 class="section-title mt-4 mb-2">5. Form actions</h2>
-                <button class="btn btn-primary w-100" id="saveOrderBtn"><i class="bi bi-check2 me-1"></i>Save order</button>
+                <button class="btn btn-primary w-100" id="saveOrderBtn"><i class="bi bi-check2"></i>Save order</button>
                 <p class="text-secondary small mt-3 mb-0">Saving creates the order, item lines, initial payment, and status history in one transaction.</p>
             </div>
         </div>
@@ -92,7 +93,7 @@
 </form>
 
 <template id="orderItemTemplate">
-    <div class="border rounded-3 p-3 order-item-row" data-index="__INDEX__">
+    <div class="rounded-4 p-3 order-item-row" style="background:#F8F9FA;border:1px solid #E9ECEF" data-index="__INDEX__">
         <div class="d-flex justify-content-between align-items-center mb-3">
             <strong class="item-heading">Item #__NUM__</strong>
             <button type="button" class="btn btn-sm btn-outline-danger remove-item"><i class="bi bi-trash me-1"></i>Remove</button>

@@ -21,74 +21,61 @@
 {{-- VIEW 1: DAILY ATTENDANCE --}}
 @if($viewMode === 'daily')
     {{-- Mode Indicator Alert --}}
-    <div class="d-flex justify-content-between align-items-center p-3 mb-3 bg-white rounded-3 border">
-        <div class="d-flex align-items-center gap-2">
-            <span class="badge rounded-pill text-bg-primary px-3 py-2" style="font-size:12px">
-                <i class="bi {{ $attendanceMethod === 'check_in_out' ? 'bi-stopwatch' : 'bi-check2-square' }} me-1"></i>
-                Active Mode: {{ $attendanceMethod === 'check_in_out' ? 'Mode B (Check In / Check Out)' : 'Mode A (Present / Absent)' }}
-            </span>
-            <span class="text-secondary small">
-                {{ $attendanceMethod === 'check_in_out' ? 'Records exact timestamps and computes working hours.' : 'Quickly records Present / Absent statuses.' }}
-            </span>
+    <div class="card p-3 mb-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="status {{ $attendanceMethod === 'check_in_out' ? 'InProduction' : 'Delivered' }}">
+                    <i class="bi {{ $attendanceMethod === 'check_in_out' ? 'bi-stopwatch' : 'bi-check2-square' }} me-1"></i>
+                    Active Mode: {{ $attendanceMethod === 'check_in_out' ? 'Mode B (Check In / Check Out)' : 'Mode A (Present / Absent)' }}
+                </span>
+                <span class="small" style="color:var(--soft-muted)">
+                    {{ $attendanceMethod === 'check_in_out' ? 'Records exact timestamps and computes working hours.' : 'Quickly records Present / Absent statuses.' }}
+                </span>
+            </div>
+            @if(in_array(auth()->user()->role, ['Administrator / Owner', 'Manager', 'Operational Staff']))
+                <form method="post" action="/attendance/bulk" onsubmit="return confirm('Mark all {{ $dailyTotalActive }} active staff as Present for {{ $selectedDate }}?')">
+                    @csrf
+                    <input type="hidden" name="work_date" value="{{ $selectedDate }}">
+                    <input type="hidden" name="action" value="all_present">
+                    <button type="submit" class="btn btn-sm btn-outline-success">
+                        <i class="bi bi-check-all me-1"></i>Mark All Present
+                    </button>
+                </form>
+            @endif
         </div>
-        @if(in_array(auth()->user()->role, ['Administrator / Owner', 'Manager', 'Operational Staff']))
-            <form method="post" action="/attendance/bulk" onsubmit="return confirm('Mark all {{ $dailyTotalActive }} active staff as Present for {{ $selectedDate }}?')">
-                @csrf
-                <input type="hidden" name="work_date" value="{{ $selectedDate }}">
-                <input type="hidden" name="action" value="all_present">
-                <button type="submit" class="btn btn-sm btn-outline-success">
-                    <i class="bi bi-check-all me-1"></i>Mark All Present
-                </button>
-            </form>
-        @endif
     </div>
 
     {{-- Daily Metrics --}}
     <div class="row g-3 mb-4">
         <div class="col-6 col-md-3">
-            <div class="card metric">
-                <div class="metric-top"><span>Active Staff</span><span class="metric-icon tint-blue"><i class="bi bi-people"></i></span></div>
-                <div class="metric-value">{{ $dailyTotalActive }}</div>
-                <div class="metric-note">Expected workforce</div>
-            </div>
+            <x-soft.kpi label="Active Staff" :value="$dailyTotalActive" note="Expected workforce" icon="bi-people-fill" gradient="indigo" />
         </div>
         <div class="col-6 col-md-3">
-            <div class="card metric">
-                <div class="metric-top"><span>Present</span><span class="metric-icon tint-teal"><i class="bi bi-check2-circle"></i></span></div>
-                <div class="metric-value text-success">{{ $dailyPresent }}</div>
-                <div class="metric-note">{{ $dailyCheckedIn }} checked in on floor</div>
-            </div>
+            <x-soft.kpi label="Present" :value="$dailyPresent" :note="$dailyCheckedIn . ' checked in on floor'" icon="bi-check2-circle" gradient="emerald" valueClass="text-success" />
         </div>
         <div class="col-6 col-md-3">
-            <div class="card metric">
-                <div class="metric-top"><span>Absent</span><span class="metric-icon tint-purple"><i class="bi bi-x-circle"></i></span></div>
-                <div class="metric-value text-danger">{{ $dailyAbsent }}</div>
-                <div class="metric-note">Marked absent today</div>
-            </div>
+            <x-soft.kpi label="Absent" :value="$dailyAbsent" note="Marked absent today" icon="bi-x-circle" gradient="amber" valueClass="text-danger" />
         </div>
         <div class="col-6 col-md-3">
-            <div class="card metric">
-                <div class="metric-top"><span>Not Marked</span><span class="metric-icon tint-amber"><i class="bi bi-hourglass-split"></i></span></div>
-                <div class="metric-value text-warning">{{ $dailyNotMarked }}</div>
-                <div class="metric-note">Pending attendance entry</div>
-            </div>
+            <x-soft.kpi label="Not Marked" :value="$dailyNotMarked" note="Pending attendance entry" icon="bi-hourglass-split" gradient="info" valueClass="text-warning" />
         </div>
     </div>
 
     {{-- Date Selection & Filter Card --}}
     <div class="card mb-4">
-        <form method="get" action="/" class="filters d-flex flex-wrap align-items-center justify-content-between">
+        <form method="get" action="/" class="filters d-flex flex-wrap align-items-end justify-content-between gap-2">
             <input type="hidden" name="page_name" value="attendance">
             <input type="hidden" name="view" value="daily">
-            <div class="d-flex flex-wrap gap-2 align-items-center flex-grow-1">
+            <div class="d-flex flex-wrap gap-2 align-items-end flex-grow-1">
                 <div style="min-width: 170px;">
-                    <label class="visually-hidden" for="attendanceDate">Attendance Date</label>
+                    <label class="form-label mb-1" for="attendanceDate">Attendance Date</label>
                     <div class="input-group">
-                        <span class="input-group-text bg-white border-end-0"><i class="bi bi-calendar3 text-secondary"></i></span>
+                        <span class="input-group-text"><i class="bi bi-calendar3"></i></span>
                         <input type="date" name="date" id="attendanceDate" value="{{ $selectedDate }}" class="form-control border-start-0" onchange="this.form.submit()">
                     </div>
                 </div>
                 <div style="min-width: 180px;">
+                    <label class="form-label mb-1">Department</label>
                     <select name="department_id" class="form-select" onchange="this.form.submit()">
                         <option value="">All Departments</option>
                         @foreach($departments as $dept)
@@ -98,16 +85,19 @@
                         @endforeach
                     </select>
                 </div>
-                <div style="min-width: 220px; max-width: 320px;">
+                <div style="min-width: 210px; max-width: 300px;">
+                    <label class="form-label mb-1">Employee</label>
                     <input type="text" name="search" value="{{ request('search') }}" class="form-control" placeholder="Search employee...">
                 </div>
-                <button type="submit" class="btn btn-outline-secondary">Filter</button>
-                @if(request('date') != today()->toDateString() || request('department_id') || request('search'))
-                    <a href="/?page_name=attendance&view=daily" class="btn btn-light text-secondary">Today</a>
-                @endif
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-outline-secondary">Filter</button>
+                    @if(request('date') != today()->toDateString() || request('department_id') || request('search'))
+                        <a href="/?page_name=attendance&view=daily" class="btn btn-outline-secondary">Today</a>
+                    @endif
+                </div>
             </div>
-            <div class="text-secondary small mt-2 mt-md-0">
-                Date: <strong>{{ \Carbon\Carbon::parse($selectedDate)->format('l, d F Y') }}</strong>
+            <div class="small" style="color:var(--soft-muted)">
+                Date: <strong style="color:var(--soft-heading)">{{ \Carbon\Carbon::parse($selectedDate)->format('l, d F Y') }}</strong>
             </div>
         </form>
     </div>
@@ -262,9 +252,8 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="empty">
-                                <i class="bi bi-people"></i>
-                                <p>No active employees found.</p>
+                            <td colspan="7" class="p-0">
+                                <x-soft.empty icon="bi-people" title="No active employees found" message="No active employees match your selected department or search." />
                             </td>
                         </tr>
                     @endforelse
@@ -332,17 +321,17 @@
 {{-- VIEW 2: OVERALL ATTENDANCE HISTORY --}}
 @else
     <div class="card mb-4">
-        <form method="get" action="/" class="filters d-flex flex-wrap align-items-center gap-2">
+        <form method="get" action="/" class="filters d-flex flex-wrap align-items-end gap-2">
             <input type="hidden" name="page_name" value="attendance">
             <input type="hidden" name="view" value="history">
 
             <div style="min-width: 170px;">
-                <label class="form-label small mb-1">Month:</label>
-                <input type="month" name="month" value="{{ $historyMonth }}" class="form-control form-control-sm" onchange="this.form.submit()">
+                <label class="form-label mb-1">Month</label>
+                <input type="month" name="month" value="{{ $historyMonth }}" class="form-control" onchange="this.form.submit()">
             </div>
             <div style="min-width: 200px;">
-                <label class="form-label small mb-1">Employee:</label>
-                <select name="employee_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                <label class="form-label mb-1">Employee</label>
+                <select name="employee_id" class="form-select" onchange="this.form.submit()">
                     <option value="">All Employees</option>
                     @foreach($allEmployeesList as $e)
                         <option value="{{ $e->id }}" {{ request('employee_id') == $e->id ? 'selected' : '' }}>
@@ -352,8 +341,8 @@
                 </select>
             </div>
             <div style="min-width: 180px;">
-                <label class="form-label small mb-1">Department:</label>
-                <select name="department_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                <label class="form-label mb-1">Department</label>
+                <select name="department_id" class="form-select" onchange="this.form.submit()">
                     <option value="">All Departments</option>
                     @foreach($departments as $d)
                         <option value="{{ $d->id }}" {{ request('department_id') == $d->id ? 'selected' : '' }}>
@@ -363,17 +352,17 @@
                 </select>
             </div>
             <div style="min-width: 140px;">
-                <label class="form-label small mb-1">Status:</label>
-                <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+                <label class="form-label mb-1">Status</label>
+                <select name="status" class="form-select" onchange="this.form.submit()">
                     <option value="">All Statuses</option>
                     <option value="Present" {{ request('status') === 'Present' ? 'selected' : '' }}>Present</option>
                     <option value="Absent" {{ request('status') === 'Absent' ? 'selected' : '' }}>Absent</option>
                 </select>
             </div>
-            <div class="d-flex align-items-end pt-3">
-                <button type="submit" class="btn btn-sm btn-outline-secondary">Apply Filters</button>
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-outline-secondary">Apply Filters</button>
                 @if(request('employee_id') || request('department_id') || request('status'))
-                    <a href="/?page_name=attendance&view=history" class="btn btn-sm btn-light ms-1">Reset</a>
+                    <a href="/?page_name=attendance&view=history" class="btn btn-outline-secondary">Reset</a>
                 @endif
             </div>
         </form>
@@ -433,9 +422,8 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="empty">
-                                <i class="bi bi-clock-history"></i>
-                                <p>No attendance logs match the filter criteria.</p>
+                            <td colspan="8" class="p-0">
+                                <x-soft.empty icon="bi-clock-history" title="No attendance logs" message="No attendance logs match the filter criteria." />
                             </td>
                         </tr>
                     @endforelse

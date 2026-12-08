@@ -3,10 +3,10 @@
         <h1>{{ $editingProduct ? 'Edit product' : 'Add product' }}</h1>
         <p>{{ $editingProduct ? 'Update product specifications and status.' : 'Register a product in the centralized master catalog.' }}</p>
     </div>
-    <a class="btn btn-outline-secondary" href="/?page_name=products">Back to products</a>
+    <a class="btn btn-outline-secondary" href="/?page_name=products"><i class="bi bi-arrow-left"></i>Back to products</a>
 </div>
 
-<div class="row g-3">
+<div class="row g-4 align-items-start">
     <div class="col-xl-8">
         <form method="post" action="/products" class="card p-4">
             @csrf

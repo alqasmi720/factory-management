@@ -39,44 +39,44 @@
     <div class="d-flex flex-column flex-md-row gap-4 align-items-md-center">
         <div>
             @if($employee->photo && file_exists(public_path('storage/' . $employee->photo)))
-                <img src="{{ asset('storage/' . $employee->photo) }}" alt="{{ $employee->name }}" class="rounded-circle border shadow-sm" style="width: 88px; height: 88px; object-fit: cover;">
+                <img src="{{ asset('storage/' . $employee->photo) }}" alt="{{ $employee->name }}" class="rounded-4 shadow-sm" style="width: 88px; height: 88px; object-fit: cover;">
             @else
-                <div class="rounded-circle d-flex align-items-center justify-content-center text-primary fw-bold shadow-sm" style="width: 88px; height: 88px; background: #e8effe; font-size: 32px; border: 2px solid #c7d7fc;">
+                <div class="rounded-4 d-flex align-items-center justify-content-center text-white fw-bold" style="width: 88px; height: 88px; background: var(--grad-indigo); font-size: 30px; box-shadow: 0 8px 18px rgba(121,40,202,0.22);">
                     {{ strtoupper(substr($employee->name, 0, 1)) }}{{ strtoupper(substr(strrchr($employee->name, ' ') ?: $employee->name, 1, 1)) }}
                 </div>
             @endif
         </div>
         <div class="flex-grow-1">
             <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
-                <h2 class="h4 mb-0 fw-bold">{{ $employee->name }}</h2>
-                <span class="badge bg-light text-secondary border font-monospace px-2 py-1">
+                <h2 class="h4 mb-0 fw-bold" style="color: var(--soft-heading)">{{ $employee->name }}</h2>
+                <span class="badge bg-light text-secondary font-monospace px-2 py-1">
                     {{ $employee->employee_code ?: ('EMP-' . str_pad($employee->id, 4, '0', STR_PAD_LEFT)) }}
                 </span>
                 <span class="status {{ $employee->status === 'active' ? 'Delivered' : 'Cancelled' }}">
                     {{ ucfirst($employee->status) }}
                 </span>
                 @if($employee->department)
-                    <span class="badge rounded-pill text-bg-light border px-2 py-1 text-secondary">
+                    <span class="badge rounded-pill bg-light px-3 py-1" style="color: var(--soft-heading)">
                         <i class="bi bi-diagram-3 me-1 text-primary"></i>{{ $employee->department->name }}
                     </span>
                 @endif
             </div>
-            <div class="row g-2 text-secondary small">
+            <div class="row g-2 small" style="color: var(--soft-muted)">
                 <div class="col-sm-6 col-md-3">
-                    <span class="d-block text-muted">Phone:</span>
-                    <strong class="text-dark">{{ $employee->phone ?: 'Not provided' }}</strong>
+                    <span class="d-block">Phone</span>
+                    <strong class="tabular-nums" style="color: var(--soft-heading)">{{ $employee->phone ?: 'Not provided' }}</strong>
                 </div>
                 <div class="col-sm-6 col-md-3">
-                    <span class="d-block text-muted">CNIC:</span>
-                    <strong class="text-dark">{{ $employee->cnic ?: 'Not recorded' }}</strong>
+                    <span class="d-block">CNIC</span>
+                    <strong class="tabular-nums" style="color: var(--soft-heading)">{{ $employee->cnic ?: 'Not recorded' }}</strong>
                 </div>
                 <div class="col-sm-6 col-md-3">
-                    <span class="d-block text-muted">Compensation:</span>
-                    <strong class="text-dark">PKR {{ number_format($employee->pay_amount ?: $employee->weekly_pay, 0) }} / {{ $employee->pay_type }}</strong>
+                    <span class="d-block">Compensation</span>
+                    <strong class="tabular-nums" style="color: var(--soft-heading)">PKR {{ number_format($employee->pay_amount ?: $employee->weekly_pay, 0) }} / {{ $employee->pay_type }}</strong>
                 </div>
                 <div class="col-sm-6 col-md-3">
-                    <span class="d-block text-muted">Joined:</span>
-                    <strong class="text-dark">{{ $employee->joining_date?->format('d M Y') ?? $employee->joined_at?->format('d M Y') ?? '—' }}</strong>
+                    <span class="d-block">Joined</span>
+                    <strong style="color: var(--soft-heading)">{{ $employee->joining_date?->format('d M Y') ?? $employee->joined_at?->format('d M Y') ?? '—' }}</strong>
                 </div>
             </div>
         </div>
@@ -84,7 +84,7 @@
 </div>
 
 {{-- Navigation Tabs --}}
-<ul class="nav nav-pills gap-2 mb-4 p-2 bg-white rounded-3 border">
+<ul class="nav nav-pills gap-2 mb-4 p-2 bg-white rounded-4" style="box-shadow: var(--soft-shadow-sm);">
     <li class="nav-item">
         <a class="nav-link {{ $tab === 'overview' ? 'active' : '' }}" href="/?page_name=employee&id={{ $employee->id }}&tab=overview">
             <i class="bi bi-card-list me-1"></i>Overview
@@ -343,27 +343,13 @@
 @elseif($tab === 'payroll')
     <div class="row g-3 mb-4">
         <div class="col-6 col-md-4">
-            <div class="card metric">
-                <div class="metric-top">Total Salary Paid to Date</div>
-                <div class="metric-value text-success">PKR {{ number_format($totalPaidToEmployee ?? 0, 0) }}</div>
-                <div class="metric-note">Cleared disbursements</div>
-            </div>
+            <x-soft.kpi label="Total Salary Paid to Date" :value="'PKR ' . number_format($totalPaidToEmployee ?? 0, 0)" note="Cleared disbursements" icon="bi-cash-stack" gradient="emerald" valueClass="text-success" />
         </div>
         <div class="col-6 col-md-4">
-            <div class="card metric">
-                <div class="metric-top">Pending / Unpaid Payroll</div>
-                <div class="metric-value {{ ($totalPendingPayroll ?? 0) > 0 ? 'text-warning' : '' }}">
-                    PKR {{ number_format($totalPendingPayroll ?? 0, 0) }}
-                </div>
-                <div class="metric-note">Awaiting payment settlement</div>
-            </div>
+            <x-soft.kpi label="Pending / Unpaid Payroll" :value="'PKR ' . number_format($totalPendingPayroll ?? 0, 0)" note="Awaiting payment settlement" icon="bi-clock-history" gradient="amber" :valueClass="($totalPendingPayroll ?? 0) > 0 ? 'text-warning' : ''" />
         </div>
         <div class="col-12 col-md-4">
-            <div class="card metric">
-                <div class="metric-top">Current Base Rate</div>
-                <div class="metric-value">PKR {{ number_format($employee->pay_amount ?: $employee->weekly_pay, 0) }}</div>
-                <div class="metric-note">{{ ucfirst($employee->pay_type) }} agreed salary</div>
-            </div>
+            <x-soft.kpi label="Current Base Rate" :value="'PKR ' . number_format($employee->pay_amount ?: $employee->weekly_pay, 0)" :note="ucfirst($employee->pay_type) . ' agreed salary'" icon="bi-wallet2" gradient="indigo" />
         </div>
     </div>
 
@@ -478,9 +464,8 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="10" class="empty">
-                                <i class="bi bi-cash-stack"></i>
-                                <p>No payroll records generated for this employee yet.</p>
+                            <td colspan="10" class="p-0">
+                                <x-soft.empty icon="bi-cash-stack" title="No payroll records" message="No payroll records generated for this employee yet." />
                             </td>
                         </tr>
                     @endforelse

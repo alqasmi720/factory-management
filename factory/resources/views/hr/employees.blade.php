@@ -16,48 +16,34 @@
 
 {{-- KPI Summary Dashboard --}}
 <div class="row g-3 mb-4">
-    <div class="col-6 col-md-3 col-xl-3">
-        <div class="card metric">
-            <div class="metric-top"><span>Total Employees</span><span class="metric-icon tint-blue"><i class="bi bi-people"></i></span></div>
-            <div class="metric-value">{{ $totalEmployees }}</div>
-            <div class="metric-note">Total registered personnel</div>
-        </div>
+    <div class="col-6 col-md-3">
+        <x-soft.kpi label="Total Employees" :value="$totalEmployees" note="Total registered personnel" icon="bi-people-fill" gradient="indigo" />
     </div>
-    <div class="col-6 col-md-3 col-xl-3">
-        <div class="card metric">
-            <div class="metric-top"><span>Active Workforce</span><span class="metric-icon tint-teal"><i class="bi bi-person-check"></i></span></div>
-            <div class="metric-value text-success">{{ $activeEmployees }}</div>
-            <div class="metric-note">{{ $inactiveEmployees }} currently inactive</div>
-        </div>
+    <div class="col-6 col-md-3">
+        <x-soft.kpi label="Active Workforce" :value="$activeEmployees" :note="$inactiveEmployees . ' currently inactive'" icon="bi-person-check-fill" gradient="emerald" valueClass="text-success" />
     </div>
-    <div class="col-6 col-md-3 col-xl-3">
-        <div class="card metric">
-            <div class="metric-top"><span>Present Today</span><span class="metric-icon tint-teal"><i class="bi bi-check2-circle"></i></span></div>
-            <div class="metric-value">{{ $presentToday }}</div>
-            <div class="metric-note">{{ $absentToday }} absent · {{ $notMarkedToday }} unmarked</div>
-        </div>
+    <div class="col-6 col-md-3">
+        <x-soft.kpi label="Present Today" :value="$presentToday" :note="$absentToday . ' absent · ' . $notMarkedToday . ' unmarked'" icon="bi-check2-circle" gradient="info" />
     </div>
-    <div class="col-6 col-md-3 col-xl-3">
-        <div class="card metric">
-            <div class="metric-top"><span>Current Week Payroll</span><span class="metric-icon tint-amber"><i class="bi bi-wallet2"></i></span></div>
-            <div class="metric-value" style="font-size:22px">PKR {{ number_format($currentWeekPayroll, 0) }}</div>
-            <div class="metric-note">Month: PKR {{ number_format($currentMonthPayroll, 0) }}</div>
-        </div>
+    <div class="col-6 col-md-3">
+        <x-soft.kpi label="Current Week Payroll" :value="'PKR ' . number_format($currentWeekPayroll, 0)" :note="'Month: PKR ' . number_format($currentMonthPayroll, 0)" icon="bi-wallet2" gradient="amber" />
     </div>
 </div>
 
 {{-- Search & Filters Card --}}
 <div class="card mb-4">
-    <form method="get" action="/" class="filters d-flex flex-wrap align-items-center justify-content-between">
+    <form method="get" action="/" class="filters d-flex flex-wrap align-items-end justify-content-between gap-2">
         <input type="hidden" name="page_name" value="employees">
-        <div class="d-flex flex-wrap gap-2 align-items-center flex-grow-1">
-            <div style="min-width: 260px; max-width: 380px;">
+        <div class="d-flex flex-wrap gap-2 align-items-end flex-grow-1">
+            <div style="min-width: 240px; max-width: 360px;">
+                <label class="form-label mb-1">Search</label>
                 <div class="input-group">
-                    <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-secondary"></i></span>
+                    <span class="input-group-text"><i class="bi bi-search"></i></span>
                     <input type="text" name="search" value="{{ request('search') }}" class="form-control border-start-0" placeholder="Search by name, ID, phone...">
                 </div>
             </div>
-            <div style="min-width: 180px;">
+            <div style="min-width: 170px;">
+                <label class="form-label mb-1">Department</label>
                 <select name="department_id" class="form-select" onchange="this.form.submit()">
                     <option value="">All Departments</option>
                     @foreach($departments as $dept)
@@ -67,20 +53,23 @@
                     @endforeach
                 </select>
             </div>
-            <div style="min-width: 150px;">
+            <div style="min-width: 145px;">
+                <label class="form-label mb-1">Status</label>
                 <select name="status" class="form-select" onchange="this.form.submit()">
                     <option value="all" {{ request('status', 'all') === 'all' ? 'selected' : '' }}>All Statuses</option>
                     <option value="active" {{ request('status') === 'active' ? 'selected' : '' }}>Active Only</option>
                     <option value="inactive" {{ request('status') === 'inactive' ? 'selected' : '' }}>Inactive Only</option>
                 </select>
             </div>
-            <button type="submit" class="btn btn-outline-secondary">Filter</button>
-            @if(request('search') || request('department_id') || (request('status') && request('status') !== 'all'))
-                <a href="/?page_name=employees" class="btn btn-light text-secondary">Reset</a>
-            @endif
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-outline-secondary">Filter</button>
+                @if(request('search') || request('department_id') || (request('status') && request('status') !== 'all'))
+                    <a href="/?page_name=employees" class="btn btn-outline-secondary">Reset</a>
+                @endif
+            </div>
         </div>
-        <div class="text-secondary small mt-2 mt-md-0">
-            Showing <strong>{{ $employees->total() }}</strong> {{ \Illuminate\Support\Str::plural('employee', $employees->total()) }}
+        <div class="small" style="color:var(--soft-muted)">
+            Showing <strong class="tabular-nums" style="color:var(--soft-heading)">{{ $employees->total() }}</strong> {{ \Illuminate\Support\Str::plural('employee', $employees->total()) }}
         </div>
     </form>
 </div>
@@ -89,24 +78,24 @@
 <div class="row g-3 mb-4">
     @forelse($employees as $emp)
         <div class="col-md-6 col-lg-4 col-xl-3">
-            <div class="card h-100 d-flex flex-column employee-card border shadow-sm" style="transition: transform 0.15s ease, box-shadow 0.15s ease;">
+            <div class="card h-100 d-flex flex-column employee-card" style="transition: transform 0.15s ease, box-shadow 0.15s ease;">
                 <div class="p-3 pb-2 flex-grow-1">
                     <div class="d-flex justify-content-between align-items-start mb-3">
                         <div class="d-flex gap-3 align-items-center">
                             @if($emp->photo && file_exists(public_path('storage/' . $emp->photo)))
-                                <img src="{{ asset('storage/' . $emp->photo) }}" alt="{{ $emp->name }}" class="rounded-circle border" style="width: 52px; height: 52px; object-fit: cover;">
+                                <img src="{{ asset('storage/' . $emp->photo) }}" alt="{{ $emp->name }}" class="rounded-4" style="width: 50px; height: 50px; object-fit: cover; box-shadow: 0 4px 10px rgba(0,0,0,0.08);">
                             @else
-                                <div class="rounded-circle d-flex align-items-center justify-content-center text-primary fw-bold" style="width: 52px; height: 52px; background: #e8effe; font-size: 18px; border: 1px solid #c7d7fc;">
+                                <div class="rounded-4 d-flex align-items-center justify-content-center text-white fw-bold" style="width: 50px; height: 50px; background: var(--grad-indigo); font-size: 16px; box-shadow: 0 4px 10px rgba(121,40,202,0.22);">
                                     {{ strtoupper(substr($emp->name, 0, 1)) }}{{ strtoupper(substr(strrchr($emp->name, ' ') ?: $emp->name, 1, 1)) }}
                                 </div>
                             @endif
                             <div>
-                                <h3 class="h6 mb-0 fw-bold text-dark" style="font-size: 15px;">
-                                    <a href="/?page_name=employee&id={{ $emp->id }}" class="text-dark text-decoration-none employee-name-link">
+                                <h3 class="h6 mb-0 fw-bold" style="font-size: 15px; color: var(--soft-heading)">
+                                    <a href="/?page_name=employee&id={{ $emp->id }}" class="text-decoration-none employee-name-link" style="color: var(--soft-heading)">
                                         {{ $emp->name }}
                                     </a>
                                 </h3>
-                                <span class="badge bg-light text-secondary border mt-1 font-monospace" style="font-size: 11px;">
+                                <span class="badge bg-light text-secondary mt-1 font-monospace" style="font-size: 11px;">
                                     {{ $emp->employee_code ?: ('EMP-' . str_pad($emp->id, 4, '0', STR_PAD_LEFT)) }}
                                 </span>
                             </div>
@@ -116,10 +105,10 @@
                         </span>
                     </div>
 
-                    <div class="small text-secondary mb-2">
+                    <div class="small mb-2" style="color: var(--soft-muted)">
                         <div class="d-flex align-items-center mb-1">
                             <i class="bi bi-briefcase me-2 text-primary" style="width: 14px;"></i>
-                            <span class="text-truncate fw-semibold text-dark">{{ $emp->position ?: ($emp->role ?: 'Unassigned Role') }}</span>
+                            <span class="text-truncate fw-semibold" style="color: var(--soft-heading)">{{ $emp->position ?: ($emp->role ?: 'Unassigned Role') }}</span>
                         </div>
                         <div class="d-flex align-items-center mb-1">
                             <i class="bi bi-diagram-3 me-2 text-primary" style="width: 14px;"></i>
@@ -128,20 +117,20 @@
                         @if($emp->phone)
                             <div class="d-flex align-items-center mb-1">
                                 <i class="bi bi-telephone me-2 text-primary" style="width: 14px;"></i>
-                                <span>{{ $emp->phone }}</span>
+                                <span class="tabular-nums">{{ $emp->phone }}</span>
                             </div>
                         @endif
                     </div>
 
-                    <div class="border-top pt-2 mt-2 d-flex justify-content-between align-items-center">
-                        <span class="text-secondary small">{{ ucfirst($emp->pay_type) }} Pay:</span>
-                        <strong class="text-dark" style="font-size: 13px;">PKR {{ number_format($emp->pay_amount ?: $emp->weekly_pay, 0) }}</strong>
+                    <div class="pt-2 mt-2 d-flex justify-content-between align-items-center" style="border-top: 1px solid var(--soft-border)">
+                        <span class="small" style="color: var(--soft-muted)">{{ ucfirst($emp->pay_type) }} Pay:</span>
+                        <strong class="tabular-nums" style="font-size: 13px; color: var(--soft-heading)">PKR {{ number_format($emp->pay_amount ?: $emp->weekly_pay, 0) }}</strong>
                     </div>
                 </div>
 
                 {{-- Card Footer Action Buttons --}}
-                <div class="card-footer bg-light border-top p-2 d-flex gap-1 justify-content-between align-items-center">
-                    <a href="/?page_name=employee&id={{ $emp->id }}" class="btn btn-sm btn-outline-primary flex-grow-1" style="font-size: 12px; border-radius: 6px;">
+                <div class="card-footer p-2 d-flex gap-2 justify-content-between align-items-center" style="background: #F8F9FA; border-top: 1px solid var(--soft-border); border-radius: 0 0 16px 16px;">
+                    <a href="/?page_name=employee&id={{ $emp->id }}" class="btn btn-sm btn-outline-primary flex-grow-1" style="font-size: 12px;">
                         <i class="bi bi-person-badge me-1"></i>Profile
                     </a>
                     @if(in_array(auth()->user()->role, ['Administrator / Owner', 'Manager']))
@@ -177,15 +166,14 @@
         </div>
     @empty
         <div class="col-12">
-            <div class="card p-5 text-center text-secondary">
-                <i class="bi bi-people" style="font-size: 38px; color: #94a3b8;"></i>
-                <h3 class="h5 mt-3 fw-bold text-dark">No employees found</h3>
-                <p class="mb-3">No employee records match the selected search or filter criteria.</p>
-                @if(in_array(auth()->user()->role, ['Administrator / Owner', 'Manager']))
-                    <button class="btn btn-primary mx-auto" data-bs-toggle="modal" data-bs-target="#employeeModal" onclick="openNewEmployeeModal()" style="max-width: 200px;">
-                        <i class="bi bi-person-plus me-1"></i>Add Employee
-                    </button>
-                @endif
+            <div class="card">
+                <x-soft.empty icon="bi-people" title="No employees found" message="No employee records match the selected search or filter criteria.">
+                    @if(in_array(auth()->user()->role, ['Administrator / Owner', 'Manager']))
+                        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#employeeModal" onclick="openNewEmployeeModal()">
+                            <i class="bi bi-person-plus me-1"></i>Add Employee
+                        </button>
+                    @endif
+                </x-soft.empty>
             </div>
         </div>
     @endforelse

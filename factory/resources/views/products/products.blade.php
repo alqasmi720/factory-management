@@ -6,10 +6,10 @@
     <div class="quick">
         @if(in_array(auth()->user()->role, ['Administrator / Owner', 'Manager']))
             <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#productTypesModal">
-                <i class="bi bi-tags me-1"></i>Product Types
+                <i class="bi bi-tags"></i>Product Types
             </button>
             <a href="/?page_name=new-product" class="btn btn-primary">
-                <i class="bi bi-plus-lg me-1"></i>Add Product
+                <i class="bi bi-plus-lg"></i>Add Product
             </a>
         @endif
     </div>
@@ -17,30 +17,18 @@
 
 <div class="row g-3 mb-4">
     <div class="col-md-4">
-        <div class="card metric">
-            <div class="metric-top"><span>Total Products</span><span class="metric-icon tint-blue"><i class="bi bi-box-seam"></i></span></div>
-            <div class="metric-value">{{ $totalProducts }}</div>
-            <div class="metric-note">Registered in catalog</div>
-        </div>
+        <x-soft.kpi label="Total Products" value="{{ $totalProducts }}" note="Registered in catalog" icon="bi-box-seam" gradient="info" />
     </div>
     <div class="col-md-4">
-        <div class="card metric">
-            <div class="metric-top"><span>Active Products</span><span class="metric-icon tint-teal"><i class="bi bi-check2-circle"></i></span></div>
-            <div class="metric-value">{{ $activeProducts }}</div>
-            <div class="metric-note">Selectable in customer orders</div>
-        </div>
+        <x-soft.kpi label="Active Products" value="{{ $activeProducts }}" note="Selectable in customer orders" icon="bi-check2-circle" gradient="emerald" />
     </div>
     <div class="col-md-4">
-        <div class="card metric">
-            <div class="metric-top"><span>Inactive Products</span><span class="metric-icon tint-amber"><i class="bi bi-pause-circle"></i></span></div>
-            <div class="metric-value">{{ $inactiveProducts }}</div>
-            <div class="metric-note">Preserved for historical orders</div>
-        </div>
+        <x-soft.kpi label="Inactive Products" value="{{ $inactiveProducts }}" note="Preserved for historical orders" icon="bi-pause-circle" gradient="amber" />
     </div>
 </div>
 
 <div class="card">
-    <form class="filters row g-2 align-items-end" method="get" action="/">
+    <form class="filters row g-3 align-items-end" method="get" action="/">
         <input type="hidden" name="page_name" value="products">
         <div class="col-lg-3">
             <label class="form-label">Search</label>
@@ -138,10 +126,7 @@
                 @empty
                     <tr>
                         <td colspan="7">
-                            <div class="empty">
-                                <i class="bi bi-box-seam"></i>
-                                <p>No products found. Add your first product to get started.</p>
-                            </div>
+                            <x-soft.empty icon="bi-box-seam" title="No products found" message="Add your first product to get started." />
                         </td>
                     </tr>
                 @endforelse
@@ -156,17 +141,17 @@
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Manage Product Types</h5>
+                <h5 class="modal-title fw-bold">Manage Product Types</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <form method="post" action="/product-types" class="row g-2 mb-4">
+                <form method="post" action="/product-types" class="row g-2 mb-4 align-items-end">
                     @csrf
                     <div class="col-md-9">
                         <label class="form-label">New Product Type Name *</label>
                         <input type="text" name="name" class="form-control" required maxlength="120" placeholder="e.g. Shopping Bag, Carton Box">
                     </div>
-                    <div class="col-md-3 d-flex align-items-end">
+                    <div class="col-md-3">
                         <button type="submit" class="btn btn-primary w-100">Add Type</button>
                     </div>
                 </form>
@@ -177,7 +162,7 @@
                             <tr>
                                 <th>Product Type</th>
                                 <th>Status</th>
-                                <th>Actions</th>
+                                <th class="text-end">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -189,7 +174,7 @@
                                             {{ $pt->active ? 'Active' : 'Inactive' }}
                                         </span>
                                     </td>
-                                    <td>
+                                    <td class="text-end">
                                         <form method="post" action="/product-types/{{ $pt->id }}/toggle-status" class="d-inline">
                                             @csrf
                                             <button type="submit" class="btn btn-sm btn-outline-secondary">

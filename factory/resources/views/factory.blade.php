@@ -1,91 +1,255 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ ucfirst(str_replace('-',' ',$page)) }} · Foldline</title><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"><style>
-:root{--ink:#172b4d;--muted:#70819a;--blue:#2864dc;--line:#e7edf5;--canvas:#f4f7fb;--soft:#eaf1ff}*{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink);font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}.shell{min-height:100vh}.sidebar{position:fixed;inset:0 auto 0 0;width:248px;background:#fff;border-right:1px solid var(--line);padding:24px 16px;z-index:1030;display:flex;flex-direction:column}.brand{display:flex;align-items:center;gap:12px;padding:3px 12px 30px;font-size:18px;font-weight:750;letter-spacing:-.4px}.brandmark{width:36px;height:36px;border-radius:12px;background:var(--blue);color:#fff;display:grid;place-items:center}.nav-label{font-size:10px;font-weight:700;color:#9aa7b7;letter-spacing:1.1px;padding:6px 12px 10px}.side-link{display:flex;gap:13px;align-items:center;padding:11px 13px;color:#607089;border-radius:10px;text-decoration:none;margin:2px 0;font-weight:600}.side-link:hover,.side-link.active{background:var(--soft);color:var(--blue)}.side-link i{font-size:17px;width:18px}.side-foot{margin-top:auto;border-top:1px solid var(--line);padding:18px 12px 3px;color:var(--muted);font-size:12px}.main{margin-left:248px;min-height:100vh}.topbar{height:70px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 34px;justify-content:space-between}.crumb{color:var(--muted);font-size:13px}.content{padding:28px 34px 52px;max-width:1450px;margin:auto}.heading{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin-bottom:23px}.heading h1{font-size:26px;font-weight:750;letter-spacing:-.7px;margin:0 0 4px}.heading p{color:var(--muted);margin:0}.btn{border-radius:9px;font-weight:650;padding:9px 14px}.btn-primary{background:var(--blue);border-color:var(--blue)}.btn-outline-secondary{border-color:#dce4ef;color:#546780}.card{border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 10px rgba(26,49,85,.025);background:#fff}.metric{padding:18px 19px;height:100%;min-height:122px}.metric-top{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px;font-weight:650}.metric-icon{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:16px}.metric-value{font-size:24px;font-weight:750;letter-spacing:-.5px;margin-top:14px}.metric-note{font-size:11px;color:var(--muted);margin-top:2px}.tint-blue{background:#edf3ff;color:#2864dc}.tint-teal{background:#e8f8f4;color:#118874}.tint-amber{background:#fff5e5;color:#bd7916}.tint-purple{background:#f2edff;color:#7652c9}.section-title{font-size:15px;font-weight:700;margin:0}.section-sub{font-size:12px;color:var(--muted);margin:3px 0 0}.card-head{padding:18px 20px 14px;display:flex;justify-content:space-between;align-items:center}.card-body{padding:0 20px 17px}.table{margin:0;vertical-align:middle}.table thead th{border-bottom:1px solid var(--line);color:#8b99aa;text-transform:uppercase;letter-spacing:.55px;font-size:10px;font-weight:700;padding:11px 12px;white-space:nowrap}.table tbody td{padding:12px;font-size:12px;border-color:#eef2f7}.table tbody tr:last-child td{border-bottom:0}.table-wrap{overflow:auto}.status{display:inline-block;border-radius:100px;padding:4px 9px;font-size:10px;font-weight:700;white-space:nowrap;background:#eff3f8;color:#687991}.status.Pending,.status.Partially{background:#fff3da;color:#a36b06}.status.In-Production{background:#e8f1ff;color:#2864dc}.status.Ready-for-Delivery{background:#f1ebff;color:#7253bb}.status.Delivered,.status.Paid{background:#e4f6ed;color:#18804c}.status.Cancelled{background:#ffeded;color:#b84343}.form-control,.form-select{border-color:#dfe6ef;border-radius:9px;min-height:40px;font-size:13px}.form-control:focus,.form-select:focus{border-color:#82a7fa;box-shadow:0 0 0 .2rem rgba(40,100,220,.12)}.form-label{font-size:12px;font-weight:650;color:#53647c;margin-bottom:6px}.table a,.party-link{color:#275fc8;text-decoration:none;font-weight:700}.table a:hover,.party-link:hover{text-decoration:underline}.empty{padding:46px 15px;text-align:center;color:var(--muted)}.empty i{font-size:30px;color:#aab8ca}.empty p{margin:7px 0 0}.balance{font-size:13px;font-weight:700}.pill{background:#f0f4f9;color:#64758c;border-radius:7px;padding:5px 8px;font-size:11px}.alert{border-radius:10px;border:0}.page-link{font-size:12px;color:#526780}.page-item.active .page-link{background:var(--blue);border-color:var(--blue)}.quick{display:flex;gap:8px;flex-wrap:wrap}.filters{padding:14px 18px;border-bottom:1px solid var(--line)}.detail-label{font-size:11px;color:var(--muted)}.detail-value{font-size:14px;font-weight:650;margin-top:3px}.modal-content{border:0;border-radius:14px}.modal-header,.modal-footer{border-color:var(--line)}.notice{font-size:11px;color:#986d20;background:#fff8e8;border:1px solid #f3e6c3;border-radius:9px;padding:10px 12px}.mobile-toggle{display:none}@media(max-width:991px){.sidebar{transform:translateX(-100%);transition:transform .2s}.sidebar.show{transform:translateX(0)}.main{margin-left:0}.mobile-toggle{display:inline-flex}.topbar{padding:0 18px}.content{padding:22px 18px 40px}}@media(max-width:575px){.heading{align-items:flex-start;flex-direction:column}.heading .btn{width:100%}.metric{min-height:110px}.topbar{height:60px}.content{padding:19px 13px 30px}}
-/* Material 3 workspace theme */
-.skip-link{position:fixed;top:8px;left:8px;z-index:2000;transform:translateY(-160%);background:#fff;color:#263f78;padding:10px 14px;border:2px solid #405d9a;border-radius:8px}.skip-link:focus{transform:translateY(0)}
-:root{color-scheme:light;--ink:#1a1c20;--muted:#5f6672;--blue:#405d9a;--line:#e2e3e7;--canvas:#f7f7fa;--soft:#e9efff;--surface:#fff;--surface-low:#f1f3f8;--surface-high:#e9ebf0;--outline:#747985;--danger:#ba1a1a;--radius-sm:8px;--radius-md:12px;--radius-lg:16px}body{background:var(--canvas);color:var(--ink);font:14px/1.5 "Roboto","Segoe UI",system-ui,sans-serif;letter-spacing:.1px}.sidebar{width:264px;background:#f8f9ff;border-right:1px solid var(--line);padding:20px 12px 14px;overflow-y:auto}.brand{padding:4px 12px 22px;font-size:16px;letter-spacing:0}.brandmark{border-radius:12px;background:#dbe3ff;color:#263f78}.nav-label{font-size:11px;color:#5d6573;letter-spacing:.7px;padding:14px 12px 7px}.side-link{gap:14px;padding:10px 14px;color:#414752;border-radius:100px;margin:3px 0;font-size:14px;font-weight:550;min-height:44px;transition:background-color .16s ease,color .16s ease}.side-link:hover{background:#eceef4;color:#242832}.side-link.active{background:#dbe3ff;color:#263f78;font-weight:700}.side-link i{font-size:19px;width:20px}.side-foot{background:#f8f9ff;padding:16px 8px 4px}.main{margin-left:264px}.topbar{height:78px;position:sticky;top:0;z-index:900;background:rgba(250,250,252,.96);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:0 clamp(18px,3vw,42px);gap:20px}.crumb{line-height:1.25}.global-search{position:relative;align-items:center;max-width:540px;width:min(46vw,540px);background:#eff1f7;border-radius:100px;padding:4px 6px 4px 16px}.global-search .form-control{background:transparent;border:0;box-shadow:none;min-height:38px;padding-left:10px}.global-search .search-icon{color:#505967}.global-search kbd{background:#fff;color:#606775;border:1px solid #d6d9e1;border-radius:5px;box-shadow:none;font-size:10px;white-space:nowrap;padding:4px 6px}.global-search .btn{border-radius:100px;min-height:40px;padding:8px 18px}.content{padding:32px clamp(18px,3vw,42px) 56px;max-width:1580px}.heading{align-items:center;margin-bottom:26px}.heading h1{font-size:28px;font-weight:650;letter-spacing:-.45px;margin-bottom:5px}.heading p{font-size:14px;color:var(--muted)}.btn{min-height:40px;border-radius:100px;font-size:14px;font-weight:600;letter-spacing:.1px;padding:9px 18px;transition:background-color .16s ease,box-shadow .16s ease,transform .12s ease}.btn:active{transform:scale(.98)}.btn-primary{background:#405d9a;border-color:#405d9a;color:#fff}.btn-primary:hover{background:#314d86;border-color:#314d86}.btn-outline-secondary,.btn-outline-primary{border-color:#777f8d;color:#354153;background:transparent}.btn-outline-secondary:hover,.btn-outline-primary:hover{background:#e9edf6;color:#273a61;border-color:#59657a}.btn-danger{background:#ba1a1a;border-color:#ba1a1a;border-radius:100px}.btn-light{background:#eff1f7;border-color:transparent;color:#354153}.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:none;overflow:hidden}.metric{padding:22px 22px 20px;min-height:142px}.metric-top{font-size:13px;color:#454b55;font-weight:600}.metric-value{font-size:30px;font-weight:650;letter-spacing:-.6px;margin-top:16px;line-height:1.15;overflow-wrap:anywhere}.metric-note{font-size:12px;color:var(--muted);margin-top:7px}.metric-icon{width:40px;height:40px;border-radius:12px;font-size:18px}.tint-blue{background:#e7edff;color:#334f8d}.tint-teal{background:#d9f2eb;color:#125f50}.tint-amber{background:#ffedcc;color:#805600}.tint-purple{background:#eee8ff;color:#59418f}.section-title{font-size:17px;font-weight:650;letter-spacing:0}.section-sub{font-size:13px;color:var(--muted)}.card-head{padding:20px 22px 16px}.card-body{padding:0 22px 20px}.table{margin:0;vertical-align:middle}.table thead th{background:#f6f7fa;color:#555d69;text-transform:none;letter-spacing:.15px;font-size:12px;font-weight:650;padding:14px 16px;border-bottom:1px solid var(--line)}.table tbody td{padding:15px 16px;font-size:14px;border-color:#eceef2}.table tbody tr:hover{background:#f8f9fc}.table a,.party-link{color:#38568f}.table-wrap{overflow:auto}.status{display:inline-flex;align-items:center;gap:6px;border-radius:100px;padding:6px 11px;font-size:12px;font-weight:650;background:#eef0f5;color:#424853}.status:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}.status.Pending,.status.Partially{background:#fff0d2;color:#795400}.status.In-Production{background:#e3ebff;color:#304e8f}.status.Ready-for-Delivery{background:#eee7ff;color:#574186}.status.Delivered,.status.Paid{background:#dff3e7;color:#175e37}.status.Cancelled{background:#ffeded;color:#8c1717}.form-control,.form-select{min-height:48px;border:1px solid #747985;border-radius:var(--radius-sm);font-size:14px;color:var(--ink);background-color:#fff;padding:11px 14px}.form-control:hover,.form-select:hover{border-color:#414752}.form-control:focus,.form-select:focus,.form-check-input:focus{border-color:#405d9a;box-shadow:0 0 0 3px #405d9a2a}.form-label{font-size:13px;font-weight:600;color:#414752;margin-bottom:7px}.input-group-text{border-color:#747985;border-radius:var(--radius-sm);background:#fff}.filters{padding:18px 22px;border-bottom:1px solid var(--line);gap:12px}.pill{background:#eff1f6;color:#48505d;border-radius:100px;padding:6px 10px;font-size:12px;font-weight:600}.alert{border-radius:var(--radius-md);padding:16px 18px;font-size:14px}.alert-success{background:#dff3e7;color:#175e37}.alert-danger{background:#ffeded;color:#8c1717}.page-link{font-size:13px;color:#354153;padding:9px 14px}.page-item.active .page-link{background:#405d9a;border-color:#405d9a}.quick{gap:10px}.empty{padding:42px 18px;text-align:center;color:#545b66}.empty i{font-size:32px;color:#66738c}.empty p{margin:9px 0 0;font-size:14px}.detail-label{font-size:12px;color:#5f6672}.detail-value{font-size:15px;font-weight:650}.modal-content{border:1px solid var(--line);border-radius:20px;box-shadow:0 12px 32px #1719232b}.modal-header,.modal-footer{border-color:var(--line)}.notice{font-size:13px;color:#59410a;background:#fff4dc;border:1px solid #e9cf91;border-radius:var(--radius-md);padding:14px 16px}.mobile-toggle{display:none}.table-wrap .table{min-width:680px}a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #526eaa;outline-offset:2px}.side-link:focus-visible{outline-offset:1px}.form-check-input{border-color:#747985}.form-check-input:checked{background-color:#405d9a;border-color:#405d9a}@media(max-width:991px){.sidebar{width:280px;transform:translateX(-105%);box-shadow:12px 0 30px #1118271c;transition:transform .18s ease}.sidebar.show{transform:translateX(0)}.main{margin-left:0}.mobile-toggle{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%}.topbar{padding:0 18px}.content{padding:24px 18px 40px}.global-search{width:min(58vw,520px)}body:has(.sidebar.show):after{content:"";position:fixed;inset:0;background:#11182755;z-index:1000}}@media(max-width:575px){.topbar{height:auto;min-height:68px;padding:10px 12px;gap:8px}.topbar .crumb{display:none}.global-search{width:100%;gap:3px;padding-left:12px}.global-search kbd{display:none}.global-search .btn{min-height:38px;padding:7px 13px;font-size:0}.global-search .btn:after{content:"Go";font-size:13px}.content{padding:20px 12px 32px}.heading{align-items:stretch;flex-direction:column;gap:12px}.heading h1{font-size:25px}.heading .btn{width:100%}.metric{min-height:118px;padding:16px}.metric-value{font-size:25px}.card-head{padding:17px 16px 13px}.filters{padding:14px;flex-wrap:wrap}.table thead th,.table tbody td{padding:12px}.table-wrap .table{min-width:620px}.card.p-4{padding:16px!important}.btn{min-height:42px}}.dashboard-kpi{display:block;color:inherit;text-decoration:none;border-radius:16px}.dashboard-kpi:hover .card{background:#f1f3f8;transform:translateY(-2px)}.dashboard-kpi .card{height:100%;transition:background-color .16s ease,transform .16s ease}.dashboard-kpi:focus-visible{outline:3px solid #405d9a;outline-offset:3px}.quick-customer{border:1px solid #d5d9e2;border-radius:12px;padding:12px 14px;background:#f8f9fc}.quick-customer summary{cursor:pointer;font-weight:600;color:#334f8d}.quick-customer[open] summary{margin-bottom:8px}</style></head><body><div class="shell">
-<aside class="sidebar" id="sidebar"><div class="brand"><span class="brandmark"><i class="bi bi-buildings"></i></span><span>FactoryOS<small class="d-block text-secondary" style="font-size:10px;font-weight:500;letter-spacing:.4px">Manufacturing Platform</small></span></div>
-@php($navGroups=[
-['Overview',[['dashboard','Dashboard','bi-grid-1x2']]],
-['Production',[['products','Products','bi-box-seam'],['orders','Orders','bi-receipt'],['production','Production','bi-gear']]],
-['Customers & suppliers',[['customers','Customers','bi-people'],['suppliers','Suppliers','bi-truck']]],
-['Finance',[['purchases','Purchases','bi-bag'],['transactions','Payments','bi-cash-coin'],['expenses','Expenses','bi-wallet2'],['reports','Reports','bi-bar-chart']]],
-['People',[
-    ['employees','Employees','bi-people'],
-    ['attendance','Attendance','bi-calendar-check'],
-    ['payroll','Payroll','bi-cash-stack'],
-    ['departments','Departments','bi-diagram-3'],
-]],
-['Administration',[['audit','Audit history','bi-clock-history'],['imports','Opening balances / Import','bi-upload'],['backup','Backup & restore','bi-database-down'],['users','User Management','bi-person-gear'],['settings','Settings','bi-sliders']]],
-])
-@php($activeNav=match(true){in_array($page,['product','new-product','edit-product'])=>'products',in_array($page,['new-order','edit-order','order'])=>'orders',in_array($page,['customer','new-customer'])=>'customers',in_array($page,['supplier','new-supplier'])=>'suppliers',in_array($page,['new-purchase'])=>'purchases',in_array($page,['employee'])=>'employees',default=>$page})
-@foreach($navGroups as [$group,$links])<div class="nav-label">{{$group}}</div>@foreach($links as [$key,$label,$icon])@if((!in_array($key,['users','settings','audit','imports','backup']) || auth()->user()->role==='Administrator / Owner') && (!in_array($key,['products','reports','transactions','purchases','expenses','customers','suppliers','departments','payroll']) || auth()->user()->role!=='Operational Staff') && (!in_array($key,['departments']) || auth()->user()->role!=='Accounts Staff'))<a class="side-link {{ $activeNav===$key?'active':'' }}" href="/?page_name={{$key}}"><i class="bi {{$icon}}"></i><span>{{$label}}</span>@if($key==='orders' && $sidebarActiveOrders)<span class="nav-badge">{{$sidebarActiveOrders}}</span>@elseif($key==='transactions' && $sidebarPaymentCount)<span class="nav-badge nav-badge-amber">{{$sidebarPaymentCount}}</span>@endif</a>@endif @endforeach @endforeach
-@include('factory-theme')
-<div class="side-foot"><div class="d-flex align-items-center gap-2"><span class="brandmark" style="width:32px;height:32px;font-size:12px">{{strtoupper(substr(auth()->user()->name,0,1))}}</span><span class="flex-grow-1"><strong class="d-block" style="color:var(--ink)">{{auth()->user()->name}}</strong><span>{{auth()->user()->role}}</span></span><form method="post" action="/logout">@csrf<button class="btn btn-sm btn-light" aria-label="Sign out"><i class="bi bi-box-arrow-right"></i></button></form></div></div></aside>
-<a class="skip-link" href="#main-content">Skip to content</a><main class="main" id="main-content"><header class="topbar"><div class="topbar-left"><button class="btn btn-light mobile-toggle" onclick="document.getElementById('sidebar').classList.toggle('show')" aria-label="Toggle navigation" aria-expanded="false"><i class="bi bi-list"></i></button><div class="breadcrumb"><i class="bi bi-house-door"></i><span>Home</span><i class="bi bi-chevron-right"></i><span>{{ucfirst(str_replace('-',' ',$page))}}</span><i class="bi bi-chevron-right"></i><strong>Overview</strong></div></div><div class="topbar-actions"><form method="get" action="/" class="global-search" role="search"><input type="hidden" name="page_name" value="search"><label class="visually-hidden" for="globalSearch">Search customers, suppliers, or orders</label><i class="bi bi-search search-icon" aria-hidden="true"></i><input id="globalSearch" name="search" value="{{$page==='search'?request('search'):''}}" placeholder="Search..." autocomplete="off"><kbd>⌘ K</kbd><button class="visually-hidden" aria-label="Search">Search</button></form><div class="header-actions"><a class="icon-button notification-button" href="/?page_name=orders&active=1" aria-label="Active orders and alerts"><i class="bi bi-bell"></i>@if($sidebarOverdueOrders)<span class="notification-dot">{{$sidebarOverdueOrders}}</span>@endif</a><button type="button" class="icon-button" id="themeToggle" aria-label="Toggle dark mode"><i class="bi bi-moon-stars"></i></button><div class="dropdown"><button class="profile-pill dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><span class="profile-avatar">{{strtoupper(substr(auth()->user()->name,0,1))}}</span><span class="profile-copy"><strong>{{auth()->user()->name}}</strong><small>{{auth()->user()->role}}</small></span></button><div class="dropdown-menu dropdown-menu-end profile-menu"><div class="px-3 py-2"><strong class="d-block">{{auth()->user()->name}}</strong><small class="text-secondary">{{auth()->user()->role}}</small></div><div class="dropdown-divider"></div><form method="post" action="/logout" class="px-3 pb-2">@csrf<button class="btn btn-outline-secondary w-100">Sign out</button></form></div></div></div></div></header>
-<div class="content">
-@if(session('success'))<div class="alert alert-success alert-dismissible fade show" role="alert"><i class="bi bi-check-circle me-2"></i>{{session('success')}}<button class="btn-close" data-bs-dismiss="alert"></button></div>@endif
-@if($errors->any())<div class="alert alert-danger"><strong>Please review the form:</strong><ul class="mb-0 mt-1">@foreach($errors->all() as $error)<li>{{$error}}</li>@endforeach</ul></div>@endif
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>{{ ucfirst(str_replace('-',' ',$page)) }} · FactoryOS</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    @include('factory-theme')
+</head>
+<body>
+<div class="shell">
+    <aside class="sidebar" id="sidebar">
+        <a class="brand" href="/?page_name=dashboard">
+            <span class="brandmark"><i class="bi bi-buildings"></i></span>
+            <span>FactoryOS<small class="d-block">Manufacturing Platform</small></span>
+        </a>
+        @php($navGroups=[
+            ['Overview',[['dashboard','Dashboard','bi-grid-1x2']]],
+            ['Production',[['products','Products','bi-box-seam'],['orders','Orders','bi-receipt'],['production','Production','bi-gear']]],
+            ['Customers & suppliers',[['customers','Customers','bi-people'],['suppliers','Suppliers','bi-truck']]],
+            ['Finance',[['purchases','Purchases','bi-bag'],['transactions','Payments','bi-cash-coin'],['expenses','Expenses','bi-wallet2'],['reports','Reports','bi-bar-chart']]],
+            ['People',[
+                ['employees','Employees','bi-people'],
+                ['attendance','Attendance','bi-calendar-check'],
+                ['payroll','Payroll','bi-cash-stack'],
+                ['departments','Departments','bi-diagram-3'],
+            ]],
+            ['Administration',[['audit','Audit history','bi-clock-history'],['imports','Opening balances / Import','bi-upload'],['backup','Backup & restore','bi-database-down'],['users','User Management','bi-person-gear'],['settings','Settings','bi-sliders']]],
+        ])
+        @php($activeNav=match(true){
+            in_array($page,['product','new-product','edit-product'])=>'products',
+            in_array($page,['new-order','edit-order','order'])=>'orders',
+            in_array($page,['customer','new-customer'])=>'customers',
+            in_array($page,['supplier','new-supplier'])=>'suppliers',
+            in_array($page,['purchase','new-purchase'])=>'purchases',
+            in_array($page,['employee'])=>'employees',
+            in_array($page,['allocate'])=>'transactions',
+            default=>$page
+        })
+        @foreach($navGroups as [$group,$links])
+            @php($visibleLinks = collect($links)->filter(fn($item) =>
+                (!in_array($item[0],['users','settings','audit','imports','backup']) || auth()->user()->role==='Administrator / Owner')
+                && (!in_array($item[0],['products','reports','transactions','purchases','expenses','customers','suppliers','departments','payroll']) || auth()->user()->role!=='Operational Staff')
+                && (!in_array($item[0],['departments']) || auth()->user()->role!=='Accounts Staff')
+            ))
+            @if($visibleLinks->isNotEmpty())
+                <div class="nav-label">{{$group}}</div>
+                @foreach($visibleLinks as [$key,$label,$icon])
+                    <a class="side-link {{ $activeNav===$key?'active':'' }}" href="/?page_name={{$key}}">
+                        <span class="side-icon"><i class="bi {{$icon}}"></i></span>
+                        <span>{{$label}}</span>
+                        @if($key==='orders' && $sidebarActiveOrders)
+                            <span class="nav-badge">{{$sidebarActiveOrders}}</span>
+                        @elseif($key==='transactions' && $sidebarPaymentCount)
+                            <span class="nav-badge nav-badge-amber">{{$sidebarPaymentCount}}</span>
+                        @endif
+                    </a>
+                @endforeach
+            @endif
+        @endforeach
 
-@if($page==='search')
-    @include('dashboard.search')
-@elseif($page==='employees')
-    @include('hr.employees')
-@elseif($page==='employee')
-    @include('hr.employee')
-@elseif($page==='attendance')
-    @include('hr.attendance')
-@elseif($page==='payroll')
-    @include('hr.payroll')
-@elseif($page==='departments')
-    @include('hr.departments')
-@elseif($page==='expenses')
-    @include('finance.expenses')
-@elseif($page==='backup')
-    @include('admin.backup')
-@elseif($page==='dashboard')
-    @include('dashboard.dashboard')
-@elseif($page==='customers' || $page==='suppliers')
-    @include('parties.customers-suppliers')
-@elseif($page==='new-customer' || $page==='new-supplier')
-    @include('parties.new-customer-supplier')
-@elseif($page==='new-purchase')
-    @include('purchases.new-purchase')
-@elseif($page==='customer' || $page==='supplier')
-    @include('parties.customer-supplier')
-@elseif($page==='products')
-    @include('products.products')
-@elseif($page==='product')
-    @include('products.product')
-@elseif($page==='new-product' || $page==='edit-product')
-    @include('products.product-form')
-@elseif($page==='orders')
-    @include('orders.orders')
-@elseif($page==='new-order' || $page==='edit-order')
-    @include('orders.new-order-edit-order')
-@elseif($page==='order')
-    @include('orders.order')
-@elseif($page==='production')
-    @include('orders.production')
-@elseif($page==='users')
-    @include('admin.users')
-@elseif($page==='settings')
-    @include('admin.settings')
-@elseif($page==='purchases')
-    @include('purchases.purchases')
-@elseif($page==='allocate')
-    @include('finance.allocate')
-@elseif($page==='transactions')
-    @include('finance.transactions')
-@elseif($page==='audit')
-    @include('admin.audit')
-@elseif($page==='imports')
-    @include('admin.imports')
-@elseif($page==='reports')
-    @include('finance.reports')
-@endif
-</div></main></div>
+        <div class="side-foot">
+            <div class="side-foot-card">
+                <span class="brandmark" style="width:32px;height:32px;flex:0 0 32px;font-size:12px;border-radius:9px">{{strtoupper(substr(auth()->user()->name,0,1))}}</span>
+                <span class="flex-grow-1 min-w-0">
+                    <strong class="d-block text-truncate" style="color:var(--soft-ink);font-size:12.5px">{{auth()->user()->name}}</strong>
+                    <span class="d-block text-truncate" style="font-size:10.5px">{{auth()->user()->role}}</span>
+                </span>
+                <form method="post" action="/logout">@csrf<button class="btn btn-sm btn-light" aria-label="Sign out" title="Sign out"><i class="bi bi-box-arrow-right"></i></button></form>
+            </div>
+        </div>
+    </aside>
+
+    <a class="skip-link" href="#main-content">Skip to content</a>
+
+    @php([$crumbGroup, $crumbCurrent] = match($page) {
+        'dashboard' => ['Overview', 'Dashboard'],
+        'search' => ['Overview', 'Search Results'],
+        'products' => ['Production', 'Products'],
+        'product' => ['Products', $record->product_code ?? 'Product Details'],
+        'new-product' => ['Products', 'Add Product'],
+        'edit-product' => ['Products', 'Edit ' . ($record->product_code ?? 'Product')],
+        'orders' => ['Production', 'Orders'],
+        'order' => ['Orders', $record->number ?? 'Order Details'],
+        'new-order' => ['Orders', 'Create Order'],
+        'edit-order' => ['Orders', 'Edit ' . ($record->number ?? 'Order')],
+        'production' => ['Production', 'Production Queue'],
+        'customers' => ['Customers & Suppliers', 'Customers'],
+        'customer' => ['Customers', $record->name ?? 'Customer Account'],
+        'new-customer' => ['Customers', isset($record) && $record ? 'Edit ' . $record->name : 'Add Customer'],
+        'suppliers' => ['Customers & Suppliers', 'Suppliers'],
+        'supplier' => ['Suppliers', $record->name ?? 'Supplier Account'],
+        'new-supplier' => ['Suppliers', isset($record) && $record ? 'Edit ' . $record->name : 'Add Supplier'],
+        'purchases' => ['Finance', 'Purchases'],
+        'purchase' => ['Purchases', $record->number ?? 'Purchase Details'],
+        'new-purchase' => ['Purchases', 'Record Purchase'],
+        'transactions' => ['Finance', 'Payments & Transactions'],
+        'allocate' => ['Payments', 'Allocate ' . ($allocationPayment->number ?? 'Payment')],
+        'expenses' => ['Finance', 'Expenses'],
+        'reports' => ['Finance', 'Reports'],
+        'employees' => ['People', 'Employees'],
+        'employee' => ['Employees', $employee->name ?? 'Employee Profile'],
+        'attendance' => ['People', 'Attendance'],
+        'payroll' => ['People', 'Payroll'],
+        'departments' => ['People', 'Departments'],
+        'audit' => ['Administration', 'Audit History'],
+        'imports' => ['Administration', 'CSV Import'],
+        'backup' => ['Administration', 'Backup & Restore'],
+        'users' => ['Administration', 'User Management'],
+        'settings' => ['Administration', 'Settings'],
+        default => ['Workspace', ucfirst(str_replace('-', ' ', $page))],
+    })
+
+    <main class="main" id="main-content">
+        <header class="topbar">
+            <div class="topbar-left">
+                <button class="btn btn-light mobile-toggle" onclick="document.getElementById('sidebar').classList.toggle('show')" aria-label="Toggle navigation" aria-expanded="false">
+                    <i class="bi bi-list"></i>
+                </button>
+                <div class="breadcrumb">
+                    <i class="bi bi-house-door"></i>
+                    <span>{{ $crumbGroup }}</span>
+                    <i class="bi bi-chevron-right"></i>
+                    <strong>{{ $crumbCurrent }}</strong>
+                </div>
+            </div>
+            <div class="topbar-actions">
+                <form method="get" action="/" class="global-search" role="search">
+                    <input type="hidden" name="page_name" value="search">
+                    <label class="visually-hidden" for="globalSearch">Search customers, suppliers, or orders</label>
+                    <i class="bi bi-search search-icon" aria-hidden="true"></i>
+                    <input id="globalSearch" name="search" value="{{$page==='search'?request('search'):''}}" placeholder="Search..." autocomplete="off">
+                    <kbd>⌘ K</kbd>
+                    <button class="visually-hidden" aria-label="Search">Search</button>
+                </form>
+                <div class="header-actions">
+                    <a class="icon-button notification-button" href="/?page_name=orders&active=1" aria-label="Active orders and alerts">
+                        <i class="bi bi-bell"></i>
+                        @if($sidebarOverdueOrders)<span class="notification-dot">{{$sidebarOverdueOrders}}</span>@endif
+                    </a>
+                    <button type="button" class="icon-button" id="themeToggle" aria-label="Toggle dark mode">
+                        <i class="bi bi-moon-stars"></i>
+                    </button>
+                    <div class="dropdown">
+                        <button class="profile-pill dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                            <span class="profile-avatar">{{strtoupper(substr(auth()->user()->name,0,1))}}</span>
+                            <span class="profile-copy">
+                                <strong>{{auth()->user()->name}}</strong>
+                                <small>{{auth()->user()->role}}</small>
+                            </span>
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-end profile-menu">
+                            <div class="px-3 py-2">
+                                <strong class="d-block" style="color:var(--soft-ink)">{{auth()->user()->name}}</strong>
+                                <small class="text-secondary">{{auth()->user()->role}}</small>
+                            </div>
+                            <div class="dropdown-divider"></div>
+                            <form method="post" action="/logout" class="px-3 pb-2">
+                                @csrf
+                                <button class="btn btn-outline-secondary w-100 btn-sm">Sign out</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <div class="content">
+            @if(session('success'))
+                <div class="alert alert-success alert-dismissible fade show mb-4" role="alert">
+                    <i class="bi bi-check-circle-fill me-2"></i>{{session('success')}}
+                    <button class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            @endif
+            @if($errors->any())
+                <div class="alert alert-danger mb-4">
+                    <strong>Please review the form:</strong>
+                    <ul class="mb-0 mt-1">@foreach($errors->all() as $error)<li>{{$error}}</li>@endforeach</ul>
+                </div>
+            @endif
+
+            @if($page==='search')
+                @include('dashboard.search')
+            @elseif($page==='employees')
+                @include('hr.employees')
+            @elseif($page==='employee')
+                @include('hr.employee')
+            @elseif($page==='attendance')
+                @include('hr.attendance')
+            @elseif($page==='payroll')
+                @include('hr.payroll')
+            @elseif($page==='departments')
+                @include('hr.departments')
+            @elseif($page==='expenses')
+                @include('finance.expenses')
+            @elseif($page==='backup')
+                @include('admin.backup')
+            @elseif($page==='dashboard')
+                @include('dashboard.dashboard')
+            @elseif($page==='customers' || $page==='suppliers')
+                @include('parties.customers-suppliers')
+            @elseif($page==='new-customer' || $page==='new-supplier')
+                @include('parties.new-customer-supplier')
+            @elseif($page==='new-purchase')
+                @include('purchases.new-purchase')
+            @elseif($page==='purchase')
+                @include('purchases.purchase')
+            @elseif($page==='customer' || $page==='supplier')
+                @include('parties.customer-supplier')
+            @elseif($page==='products')
+                @include('products.products')
+            @elseif($page==='product')
+                @include('products.product')
+            @elseif($page==='new-product' || $page==='edit-product')
+                @include('products.product-form')
+            @elseif($page==='orders')
+                @include('orders.orders')
+            @elseif($page==='new-order' || $page==='edit-order')
+                @include('orders.new-order-edit-order')
+            @elseif($page==='order')
+                @include('orders.order')
+            @elseif($page==='production')
+                @include('orders.production')
+            @elseif($page==='users')
+                @include('admin.users')
+            @elseif($page==='settings')
+                @include('admin.settings')
+            @elseif($page==='purchases')
+                @include('purchases.purchases')
+            @elseif($page==='allocate')
+                @include('finance.allocate')
+            @elseif($page==='transactions')
+                @include('finance.transactions')
+            @elseif($page==='audit')
+                @include('admin.audit')
+            @elseif($page==='imports')
+                @include('admin.imports')
+            @elseif($page==='reports')
+                @include('finance.reports')
+            @endif
+        </div>
+    </main>
+</div>
+
 <template id="itemTemplate"><div class="item-row border rounded-3 p-3 mb-3"><div class="d-flex justify-content-between align-items-center mb-3"><strong class="item-heading">Item</strong><button class="btn btn-sm btn-light text-danger remove-item" type="button"><i class="bi bi-trash"></i><span class="visually-hidden">Remove item</span></button></div><input type="hidden" data-field="product_id"><input type="hidden" data-field="product_type"><input type="hidden" data-field="paper_grade"><input type="hidden" data-field="paper_type"><div class="row g-2"><div class="col-12"><label class="form-label">Product *</label><div class="product-search-wrap position-relative"><div class="input-group"><span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-secondary"></i></span><input type="text" class="form-control border-start-0 product-search-input" placeholder="Search product by code, name, type, paper grade or type..." autocomplete="off"></div><div class="list-group position-absolute w-100 shadow-sm mt-1 d-none product-search-results" style="z-index:1050;max-height:240px;overflow-y:auto"></div></div><div class="product-selected-box d-none border rounded-3 p-2 bg-light mt-1"><div class="d-flex justify-content-between align-items-start gap-2"><div><div class="fw-semibold product-selected-title"></div><div class="small text-secondary product-selected-meta"></div></div><button type="button" class="btn btn-sm btn-outline-secondary change-product-btn">Change</button></div></div></div><div class="col-4"><label class="form-label">Length</label><input class="form-control" type="number" min="0" step=".01" data-field="length"></div><div class="col-4"><label class="form-label">Width</label><input class="form-control" type="number" min="0" step=".01" data-field="width"></div><div class="col-4"><label class="form-label">Height</label><input class="form-control" type="number" min="0" step=".01" data-field="height"></div><div class="col-4"><label class="form-label">Unit</label><select class="form-select" data-field="unit"><option>mm</option><option>cm</option><option>inch</option><option>pcs</option></select></div><div class="col-4"><label class="form-label">Quantity *</label><input class="form-control quantity" type="number" min="1" step="1" value="1" data-field="quantity" required></div><div class="col-4"><label class="form-label">Approved unit price *</label><input class="form-control price" type="number" min="0" step=".01" value="0" data-field="unit_price" required></div><div class="col-12"><label class="form-label">Item notes</label><input class="form-control" data-field="notes"></div></div><div class="text-end small mt-2 text-secondary">Line total: <strong class="line-total text-dark">PKR 0.00</strong></div></div></template>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script><script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
 const initialItems=@json($editItems); (()=>{const list=document.getElementById('items');if(!list)return;const template=document.getElementById('itemTemplate');const add=document.getElementById('addItem');const form=document.getElementById('orderForm');const money=n=>'PKR '+Number(n||0).toLocaleString('en-PK',{minimumFractionDigits:2,maximumFractionDigits:2});function refresh(){let total=0;[...list.querySelectorAll('.item-row')].forEach((row,i)=>{row.querySelector('.item-heading').textContent='Item '+(i+1);const q=Number(row.querySelector('[data-field="quantity"]').value||0),p=Number(row.querySelector('[data-field="unit_price"]').value||0),line=q*p;total+=line;row.querySelector('.line-total').textContent=money(line);row.querySelectorAll('[data-field]').forEach(input=>input.name=`items[${i}][${input.dataset.field}]`)});const initial=Number(document.getElementById('initialPayment').value||0);document.getElementById('totalLabel').textContent=money(total);document.getElementById('balanceLabel').textContent=money(Math.max(0,total-initial))}function setSelectedProduct(row,product){row.querySelector('[data-field="product_id"]').value=product.id||'';row.querySelector('[data-field="product_type"]').value=product.product_type||'';row.querySelector('[data-field="paper_grade"]').value=product.paper_grade||'';row.querySelector('[data-field="paper_type"]').value=product.paper_type||'';const searchWrap=row.querySelector('.product-search-wrap'),selectedBox=row.querySelector('.product-selected-box'),titleEl=row.querySelector('.product-selected-title'),metaEl=row.querySelector('.product-selected-meta'),resultsEl=row.querySelector('.product-search-results');const code=product.product_code?product.product_code+' · ':'';const name=product.name||product.product_name||product.product_type||'Selected product';titleEl.textContent=code+name;const meta=[product.product_type,product.paper_type,product.paper_grade].filter(Boolean).join(' · ');metaEl.textContent=meta||'No additional specifications';searchWrap.classList.add('d-none');selectedBox.classList.remove('d-none');resultsEl.classList.add('d-none')}function clearSelectedProduct(row){row.querySelector('[data-field="product_id"]').value='';row.querySelector('[data-field="product_type"]').value='';row.querySelector('[data-field="paper_grade"]').value='';row.querySelector('[data-field="paper_type"]').value='';row.querySelector('.product-search-wrap').classList.remove('d-none');row.querySelector('.product-selected-box').classList.add('d-none');const searchInput=row.querySelector('.product-search-input');searchInput.value='';searchInput.focus()}function wireProductSearch(row){const searchInput=row.querySelector('.product-search-input'),resultsEl=row.querySelector('.product-search-results'),changeBtn=row.querySelector('.change-product-btn');let timer=null;async function fetchProducts(q){const res=await fetch('/products/search?q='+encodeURIComponent(q||''),{headers:{'Accept':'application/json'}});if(!res.ok)return;const items=await res.json();resultsEl.innerHTML='';if(!items.length){const empty=document.createElement('div');empty.className='list-group-item text-secondary small';empty.textContent='No active products match your search.';resultsEl.appendChild(empty)}else{items.forEach(p=>{const btn=document.createElement('button');btn.type='button';btn.className='list-group-item list-group-item-action text-start';const label=[p.product_code,p.name,p.product_type,p.paper_type,p.paper_grade].filter(Boolean).join(' | ');btn.textContent=label;btn.addEventListener('click',()=>setSelectedProduct(row,p));resultsEl.appendChild(btn)})}resultsEl.classList.remove('d-none')}searchInput.addEventListener('focus',()=>fetchProducts(searchInput.value));searchInput.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>fetchProducts(searchInput.value),180)});document.addEventListener('click',e=>{if(!row.contains(e.target))resultsEl.classList.add('d-none')});changeBtn.addEventListener('click',()=>clearSelectedProduct(row))}function newItem(){const row=template.content.firstElementChild.cloneNode(true);row.querySelector('.remove-item').addEventListener('click',()=>{row.remove();if(!list.children.length)newItem();refresh()});wireProductSearch(row);row.addEventListener('input',refresh);list.appendChild(row);refresh()}add.addEventListener('click',newItem);document.getElementById('initialPayment').addEventListener('input',refresh);form.addEventListener('submit',e=>{const missingProduct=[...list.querySelectorAll('.item-row')].find(r=>!r.querySelector('[data-field="product_id"]').value&&!r.querySelector('[data-field="product_type"]').value);if(missingProduct){e.preventDefault();alert('Please select a product for each order item.');missingProduct.querySelector('.product-search-input').focus();return}const total=[...list.querySelectorAll('.item-row')].reduce((s,r)=>s+Number(r.querySelector('.quantity').value||0)*Number(r.querySelector('.price').value||0),0),initial=Number(document.getElementById('initialPayment').value||0);if(initial>total){e.preventDefault();alert('Initial payment cannot exceed the order total.')} });if(initialItems.length){initialItems.forEach(item=>{newItem();const row=list.lastElementChild;for(const [key,value] of Object.entries(item)){const input=row.querySelector(`[data-field="${key}"]`);if(input&&value!==null)input.value=value}if(item.product_id||item.product_type){setSelectedProduct(row,item)}})}else newItem();refresh()})();
-</script><script>(()=>{const rows=document.getElementById('allocationRows');if(!rows)return;const tpl=document.getElementById('allocationTemplate');const add=()=>{const row=tpl.content.firstElementChild.cloneNode(true);const n=rows.children.length;row.querySelectorAll('[data-name]').forEach(el=>el.name=`allocations[${n}][${el.dataset.name}]`);row.querySelector('.remove-allocation').addEventListener('click',()=>row.remove());rows.appendChild(row)};document.getElementById('addAllocation').addEventListener('click',add);add()})();</script><script>(()=>{const select=document.getElementById('payEmployee'),form=document.getElementById('employeePayForm'),amount=document.getElementById('payAmount');if(!select)return;select.addEventListener('change',()=>{const option=select.selectedOptions[0];amount.value=option?.dataset.pay||'';form.action='/employees/'+select.value+'/pay'})})();</script><script>(()=>{const search=document.getElementById("globalSearch"),toggle=document.querySelector(".mobile-toggle"),sidebar=document.getElementById("sidebar");if(search){document.addEventListener("keydown",event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="k"){event.preventDefault();search.focus();search.select()}});search.form.addEventListener("submit",()=>{const button=search.form.querySelector("button");button.disabled=true;button.innerHTML="Searching…"})}const details=document.getElementById("quickCustomer"),customerSelect=document.getElementById("existingCustomer"),customerName=document.getElementById("quickCustomerName");if(details&&customerSelect&&customerName){const syncCustomerEntry=()=>{customerSelect.disabled=details.open;customerSelect.required=!details.open;customerName.required=details.open;if(details.open)customerSelect.value="";else customerName.value=""};details.addEventListener("toggle",syncCustomerEntry);syncCustomerEntry()}if(toggle&&sidebar){toggle.addEventListener("click",()=>toggle.setAttribute("aria-expanded",sidebar.classList.contains("show")?"true":"false"));sidebar.querySelectorAll("a").forEach(link=>link.addEventListener("click",()=>{sidebar.classList.remove("show");toggle.setAttribute("aria-expanded","false")}));document.addEventListener("keydown",event=>{if(event.key==="Escape"&&sidebar.classList.contains("show")){sidebar.classList.remove("show");toggle.setAttribute("aria-expanded","false");toggle.focus()}})}})();</script></body></html>
+</script>
+<script>(()=>{const rows=document.getElementById('allocationRows');if(!rows)return;const tpl=document.getElementById('allocationTemplate');const add=()=>{const row=tpl.content.firstElementChild.cloneNode(true);const n=rows.children.length;row.querySelectorAll('[data-name]').forEach(el=>el.name=`allocations[${n}][${el.dataset.name}]`);row.querySelector('.remove-allocation').addEventListener('click',()=>row.remove());rows.appendChild(row)};document.getElementById('addAllocation').addEventListener('click',add);add()})();</script>
+<script>(()=>{const select=document.getElementById('payEmployee'),form=document.getElementById('employeePayForm'),amount=document.getElementById('payAmount');if(!select)return;select.addEventListener('change',()=>{const option=select.selectedOptions[0];amount.value=option?.dataset.pay||'';form.action='/employees/'+select.value+'/pay'})})();</script>
+<script>(()=>{const search=document.getElementById("globalSearch"),toggle=document.querySelector(".mobile-toggle"),sidebar=document.getElementById("sidebar");if(search){document.addEventListener("keydown",event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="k"){event.preventDefault();search.focus();search.select()}});search.form.addEventListener("submit",()=>{const button=search.form.querySelector("button");button.disabled=true;button.innerHTML="Searching…"})}const details=document.getElementById("quickCustomer"),customerSelect=document.getElementById("existingCustomer"),customerName=document.getElementById("quickCustomerName");if(details&&customerSelect&&customerName){const syncCustomerEntry=()=>{customerSelect.disabled=details.open;customerSelect.required=!details.open;customerName.required=details.open;if(details.open)customerSelect.value="";else customerName.value=""};details.addEventListener("toggle",syncCustomerEntry);syncCustomerEntry()}if(toggle&&sidebar){toggle.addEventListener("click",()=>toggle.setAttribute("aria-expanded",sidebar.classList.contains("show")?"true":"false"));sidebar.querySelectorAll("a").forEach(link=>link.addEventListener("click",()=>{sidebar.classList.remove("show");toggle.setAttribute("aria-expanded","false")}));document.addEventListener("keydown",event=>{if(event.key==="Escape"&&sidebar.classList.contains("show")){sidebar.classList.remove("show");toggle.setAttribute("aria-expanded","false");toggle.focus()}})}})();</script>
+</body>
+</html>

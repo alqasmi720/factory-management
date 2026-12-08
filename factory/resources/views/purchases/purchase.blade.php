@@ -1,0 +1,161 @@
+<div class="heading">
+    <div>
+        <h1>{{$record->number}}</h1>
+        <p>
+            @if($supplier)
+                <a class="party-link" href="/?page_name=supplier&id={{$supplier->id}}">{{$supplier->name}}</a> ·
+            @endif
+            Purchased {{\Carbon\Carbon::parse($record->purchased_at)->format('d M Y')}}
+        </p>
+    </div>
+    <div class="quick">
+        <span class="status {{Str::slug($record->status)}}">{{$record->status}}</span>
+        <a class="btn btn-outline-secondary" href="/?page_name=purchases"><i class="bi bi-arrow-left"></i>Back to purchases</a>
+        @if($record->hasReceipt())
+            <a class="btn btn-outline-primary" href="{{ route('purchases.receipt', ['id' => $record->id, 'download' => 1]) }}">
+                <i class="bi bi-download"></i>Download receipt
+            </a>
+        @endif
+        @if(!$hasPayments && in_array(auth()->user()->role, ['Administrator / Owner', 'Manager']))
+            <form method="post" action="{{ route('purchases.delete', $record->id) }}" onsubmit="return confirm('Delete this purchase record? Any attached receipt will also be removed.')">
+                @csrf
+                @method('DELETE')
+                <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash"></i>Delete</button>
+            </form>
+        @endif
+    </div>
+</div>
+
+@php($purchaseBalance = bccomp((string)$record->total, (string)$paid, 2) > 0 ? bcsub((string)$record->total, (string)$paid, 2) : '0.00')
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <x-soft.kpi label="Purchase total" value="PKR {{number_format((float)$record->total, 2)}}" icon="bi-bag" gradient="info" />
+    </div>
+    <div class="col-md-4">
+        <x-soft.kpi label="Total paid" value="PKR {{number_format((float)$paid, 2)}}" icon="bi-check2-circle" gradient="emerald" />
+    </div>
+    <div class="col-md-4">
+        <x-soft.kpi label="Outstanding" value="PKR {{number_format((float)$purchaseBalance, 2)}}" icon="bi-wallet2" gradient="amber" />
+    </div>
+</div>
+
+<div class="row g-4 align-items-start">
+    <div class="col-xl-8 d-flex flex-column gap-4">
+        <div class="card p-4">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                <div>
+                    <h2 class="section-title mb-1">Purchase details</h2>
+                    <p class="section-sub mb-0">Supplier invoice summary and notes</p>
+                </div>
+                @if($supplier)
+                    <a class="btn btn-sm btn-outline-primary" href="/?page_name=supplier&id={{$supplier->id}}">
+                        <i class="bi bi-truck"></i>Supplier account
+                    </a>
+                @endif
+            </div>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <span class="detail-label">Supplier</span>
+                    <div class="detail-value">{{$supplier?->name ?? 'Unknown supplier'}}</div>
+                    @if($supplier?->code)<small class="text-secondary">{{$supplier->code}}</small>@endif
+                </div>
+                <div class="col-md-6">
+                    <span class="detail-label">Purchase date</span>
+                    <div class="detail-value">{{\Carbon\Carbon::parse($record->purchased_at)->format('d M Y')}}</div>
+                </div>
+                <div class="col-12">
+                    <span class="detail-label">Description</span>
+                    <div class="detail-value">{{$record->description}}</div>
+                </div>
+                <div class="col-12">
+                    <span class="detail-label">Notes</span>
+                    <div class="detail-value fw-normal text-secondary" style="line-height: 1.55;">{{$record->notes ?: 'No notes recorded'}}</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-head">
+                <div>
+                    <h2 class="section-title">Payment allocations</h2>
+                    <p class="section-sub">Supplier payments applied to this purchase</p>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Receipt #</th>
+                            <th>Date / time</th>
+                            <th>Method</th>
+                            <th>Reference</th>
+                            <th class="text-end">Allocated amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($payments as $p)
+                            <tr>
+                                <td><span class="pill">{{$p->number}}</span></td>
+                                <td>{{\Carbon\Carbon::parse($p->paid_at)->format('d M Y · h:i A')}}</td>
+                                <td>{{$p->method}}</td>
+                                <td>{{$p->reference ?: '—'}}</td>
+                                <td class="text-end"><strong>PKR {{number_format((float)($p->allocated_amount ?? $p->amount), 2)}}</strong></td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="5">
+                                    <x-soft.empty icon="bi-credit-card" title="No payments allocated" message="Payments recorded or allocated to this purchase will appear here." />
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-4">
+        <div class="card p-4">
+            <h2 class="section-title mb-1">Supplier receipt</h2>
+            <p class="section-sub mb-3">Uploaded bill image or PDF document</p>
+
+            @if($record->hasReceipt())
+                @if($record->isImageReceipt())
+                    <a href="{{ route('purchases.receipt', $record->id) }}" target="_blank" class="d-block mb-3 rounded-4 overflow-hidden" style="background: var(--soft-canvas); border: 1px solid var(--soft-border);">
+                        <img
+                            src="{{ route('purchases.receipt', $record->id) }}"
+                            alt="Receipt for {{ $record->number }}"
+                            class="w-100 d-block"
+                            style="max-height: 360px; object-fit: contain;"
+                        >
+                    </a>
+                @else
+                    <div class="p-4 mb-3 rounded-4 text-center" style="background: var(--soft-canvas); border: 1px solid var(--soft-border);">
+                        <i class="bi bi-file-earmark-pdf-fill text-danger" style="font-size: 42px;"></i>
+                        <div class="fw-bold mt-2" style="color: var(--soft-ink);">PDF Supplier Receipt</div>
+                        <div class="small text-secondary">Click Open below to view in browser</div>
+                    </div>
+                @endif
+
+                <div class="mb-3">
+                    <span class="detail-label">Filename</span>
+                    <div class="detail-value text-truncate" title="{{ $record->receipt_original_name }}">{{ $record->receipt_original_name ?: basename($record->receipt_path) }}</div>
+                    @if($record->formattedReceiptSize())
+                        <small class="text-secondary tabular-nums">{{ $record->formattedReceiptSize() }}</small>
+                    @endif
+                </div>
+
+                <div class="d-flex gap-2">
+                    <a href="{{ route('purchases.receipt', $record->id) }}" target="_blank" class="btn btn-outline-primary flex-grow-1">
+                        <i class="bi bi-box-arrow-up-right"></i>Open
+                    </a>
+                    <a href="{{ route('purchases.receipt', ['id' => $record->id, 'download' => 1]) }}" class="btn btn-outline-secondary flex-grow-1">
+                        <i class="bi bi-download"></i>Download
+                    </a>
+                </div>
+            @else
+                <x-soft.empty icon="bi-receipt" title="No receipt attached" message="No supplier receipt image or PDF was uploaded for this purchase." />
+            @endif
+        </div>
+    </div>
+</div>

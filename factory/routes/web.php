@@ -60,6 +60,8 @@ Route::middleware('auth')->group(function(){
     Route::post('/orders/{id}', [OrderController::class, 'updateOrder'])->middleware('role:Administrator / Owner,Manager,Operational Staff');
     Route::post('/payments/{type}', [PaymentController::class, 'payment'])->middleware('role:Administrator / Owner,Manager,Accounts Staff');
     Route::post('/purchases', [PurchaseController::class, 'savePurchase'])->middleware('role:Administrator / Owner,Manager,Accounts Staff');
+    Route::get('/purchases/{id}/receipt', [PurchaseController::class, 'receipt'])->middleware('role:Administrator / Owner,Manager,Accounts Staff')->name('purchases.receipt');
+    Route::delete('/purchases/{id}', [PurchaseController::class, 'deletePurchase'])->middleware('role:Administrator / Owner,Manager')->name('purchases.delete');
     Route::post('/supplier-payments', [PaymentController::class, 'supplierPayment'])->middleware('role:Administrator / Owner,Manager,Accounts Staff');
     Route::post('/payments/{type}/{id}/void',[PaymentController::class,'voidPayment'])->middleware('role:Administrator / Owner,Accounts Staff');
     Route::post('/payments/{type}/{id}/allocations',[PaymentController::class,'allocatePayment'])->middleware('role:Administrator / Owner,Manager,Accounts Staff');

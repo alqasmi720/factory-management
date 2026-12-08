@@ -14,26 +14,14 @@
 </div>
 
 <div class="row g-3 mb-4">
-    <div class="col-6 col-md-4 col-xl-3">
-        <div class="card metric">
-            <div class="metric-top">Total Departments</div>
-            <div class="metric-value">{{ $departments->count() }}</div>
-            <div class="metric-note">Factory operating divisions</div>
-        </div>
+    <div class="col-6 col-md-4">
+        <x-soft.kpi label="Total Departments" value="{{ $departments->count() }}" note="Factory operating divisions" icon="bi-diagram-3" gradient="info" />
     </div>
-    <div class="col-6 col-md-4 col-xl-3">
-        <div class="card metric">
-            <div class="metric-top">Total Assigned Staff</div>
-            <div class="metric-value">{{ $departments->sum('employees_count') }}</div>
-            <div class="metric-note">Employees in departments</div>
-        </div>
+    <div class="col-6 col-md-4">
+        <x-soft.kpi label="Total Assigned Staff" value="{{ $departments->sum('employees_count') }}" note="Employees in departments" icon="bi-people" gradient="emerald" />
     </div>
-    <div class="col-6 col-md-4 col-xl-3">
-        <div class="card metric">
-            <div class="metric-top">Unassigned Staff</div>
-            <div class="metric-value">{{ $unassignedCount ?? 0 }}</div>
-            <div class="metric-note">Staff without department</div>
-        </div>
+    <div class="col-12 col-md-4">
+        <x-soft.kpi label="Unassigned Staff" value="{{ $unassignedCount ?? 0 }}" note="Staff without department" icon="bi-person-dash" gradient="amber" />
     </div>
 </div>
 
@@ -95,9 +83,8 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="4" class="empty">
-                            <i class="bi bi-diagram-3"></i>
-                            <p>No departments configured yet. Click "Add Department" to create one.</p>
+                        <td colspan="4" class="p-0">
+                            <x-soft.empty icon="bi-diagram-3" title="No departments configured yet" message="Click &quot;Add Department&quot; to create one." />
                         </td>
                     </tr>
                 @endforelse

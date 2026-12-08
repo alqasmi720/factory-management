@@ -1,0 +1,240 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Purchase;
+use App\Models\User;
+use App\Services\DocumentNumber;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class PurchaseReceiptUploadTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function createSupplier(): int
+    {
+        return DB::table('suppliers')->insertGetId([
+            'code' => 'SUP-0001',
+            'name' => 'Pak Kraft Paper Mills',
+            'active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    public function test_authorized_staff_can_upload_and_view_purchase_receipt_with_initial_payment(): void
+    {
+        Storage::fake('local');
+
+        $accounts = User::factory()->create(['role' => 'Accounts Staff', 'active' => true]);
+        $this->actingAs($accounts);
+        $supplierId = $this->createSupplier();
+
+        $file = UploadedFile::fake()->create('mill-bill-001.jpg', 250, 'image/jpeg');
+
+        $response = $this->post('/purchases', [
+            'supplier_id' => $supplierId,
+            'purchased_at' => '2026-12-08',
+            'description' => 'Kraft Liner Rolls 150 GSM',
+            'total' => '45000.00',
+            'initial_payment' => '15000.00',
+            'notes' => 'Received at Gate 2',
+            'receipt' => $file,
+        ]);
+
+        $purchase = Purchase::first();
+        $this->assertNotNull($purchase);
+        $response->assertRedirect('/?page_name=purchase&id=' . $purchase->id);
+
+        $this->assertNotNull($purchase->receipt_path);
+        $this->assertSame('local', $purchase->receipt_disk);
+        $this->assertSame('mill-bill-001.jpg', $purchase->receipt_original_name);
+        $this->assertSame('image/jpeg', $purchase->receipt_mime_type);
+        $this->assertGreaterThan(0, $purchase->receipt_size);
+        Storage::disk('local')->assertExists($purchase->receipt_path);
+
+        // Purchase detail page displays PKR figures and receipt preview link
+        $this->get('/?page_name=purchase&id=' . $purchase->id)
+            ->assertOk()
+            ->assertSee($purchase->number)
+            ->assertSee('45,000.00')
+            ->assertSee('15,000.00')
+            ->assertSee('30,000.00')
+            ->assertSee('mill-bill-001.jpg')
+            ->assertSee(route('purchases.receipt', $purchase->id));
+
+        // Receipt view & download endpoints serve stored file to authorized user
+        $this->get(route('purchases.receipt', $purchase->id))->assertOk();
+        $this->get(route('purchases.receipt', ['id' => $purchase->id, 'download' => 1]))
+            ->assertOk()
+            ->assertDownload('mill-bill-001.jpg');
+    }
+
+    public function test_purchase_without_receipt_succeeds_and_shows_empty_receipt_state(): void
+    {
+        $manager = User::factory()->create(['role' => 'Manager', 'active' => true]);
+        $this->actingAs($manager);
+        $supplierId = $this->createSupplier();
+
+        $this->post('/purchases', [
+            'supplier_id' => $supplierId,
+            'purchased_at' => '2026-12-08',
+            'description' => 'Stitching Wire Coils',
+            'total' => '8500.00',
+            'initial_payment' => '0',
+        ])->assertRedirect();
+
+        $purchase = Purchase::first();
+        $this->assertNull($purchase->receipt_path);
+
+        $this->get('/?page_name=purchase&id=' . $purchase->id)
+            ->assertOk()
+            ->assertSee('No receipt attached');
+
+        $this->get(route('purchases.receipt', $purchase->id))->assertNotFound();
+    }
+
+    public function test_receipt_validation_and_initial_payment_bounds_are_enforced(): void
+    {
+        Storage::fake('local');
+
+        $owner = User::factory()->create(['role' => 'Administrator / Owner', 'active' => true]);
+        $this->actingAs($owner);
+        $supplierId = $this->createSupplier();
+
+        // Invalid extension
+        $badFile = UploadedFile::fake()->create('script.txt', 20, 'text/plain');
+        $this->post('/purchases', [
+            'supplier_id' => $supplierId,
+            'purchased_at' => '2026-12-08',
+            'description' => 'Invalid upload test',
+            'total' => '1000.00',
+            'receipt' => $badFile,
+        ])->assertSessionHasErrors('receipt');
+
+        // Exceeds 10 MB
+        $tooBig = UploadedFile::fake()->create('huge.pdf', 11000, 'application/pdf');
+        $this->post('/purchases', [
+            'supplier_id' => $supplierId,
+            'purchased_at' => '2026-12-08',
+            'description' => 'Large PDF upload test',
+            'total' => '1000.00',
+            'receipt' => $tooBig,
+        ])->assertSessionHasErrors('receipt');
+
+        // Payment made now exceeds total
+        $this->post('/purchases', [
+            'supplier_id' => $supplierId,
+            'purchased_at' => '2026-12-08',
+            'description' => 'Overpayment check',
+            'total' => '1000.00',
+            'initial_payment' => '1200.00',
+        ])->assertSessionHasErrors('initial_payment');
+
+        $this->assertSame(0, Purchase::count());
+        $this->assertEmpty(Storage::disk('local')->allFiles('purchase-receipts'));
+    }
+
+    public function test_failed_transaction_rolls_back_and_deletes_uploaded_receipt_file(): void
+    {
+        Storage::fake('local');
+
+        $owner = User::factory()->create(['role' => 'Administrator / Owner', 'active' => true]);
+        $this->actingAs($owner);
+        $supplierId = $this->createSupplier();
+
+        $this->mock(DocumentNumber::class, function ($mock) {
+            $mock->shouldReceive('next')->andThrow(new \RuntimeException('Sequence failure'));
+        });
+
+        $file = UploadedFile::fake()->create('invoice.pdf', 150, 'application/pdf');
+
+        $response = $this->post('/purchases', [
+            'supplier_id' => $supplierId,
+            'purchased_at' => '2026-12-08',
+            'description' => 'Should rollback receipt',
+            'total' => '2500.00',
+            'receipt' => $file,
+        ]);
+
+        $response->assertStatus(500);
+        $this->assertSame(0, Purchase::count());
+        $this->assertEmpty(Storage::disk('local')->allFiles('purchase-receipts'));
+    }
+
+    public function test_operational_staff_cannot_access_purchase_or_receipt_endpoints(): void
+    {
+        Storage::fake('local');
+
+        $owner = User::factory()->create(['role' => 'Administrator / Owner', 'active' => true]);
+        $staff = User::factory()->create(['role' => 'Operational Staff', 'active' => true]);
+        $supplierId = $this->createSupplier();
+
+        $this->actingAs($owner)->post('/purchases', [
+            'supplier_id' => $supplierId,
+            'purchased_at' => '2026-12-08',
+            'description' => 'Confidential Supplier Bill',
+            'total' => '9900.00',
+            'receipt' => UploadedFile::fake()->create('secret.pdf', 100, 'application/pdf'),
+        ])->assertRedirect();
+
+        $purchase = Purchase::first();
+
+        $this->actingAs($staff);
+        $this->get('/?page_name=new-purchase')->assertForbidden();
+        $this->get('/?page_name=purchase&id=' . $purchase->id)->assertForbidden();
+        $this->get(route('purchases.receipt', $purchase->id))->assertForbidden();
+        $this->post('/purchases', [
+            'supplier_id' => $supplierId,
+            'purchased_at' => '2026-12-08',
+            'description' => 'Unauthorized',
+            'total' => '500.00',
+        ])->assertForbidden();
+    }
+
+    public function test_deleting_purchase_cleans_up_receipt_unless_payments_exist(): void
+    {
+        Storage::fake('local');
+
+        $owner = User::factory()->create(['role' => 'Administrator / Owner', 'active' => true]);
+        $this->actingAs($owner);
+        $supplierId = $this->createSupplier();
+
+        // Purchase with payment cannot be deleted
+        $this->post('/purchases', [
+            'supplier_id' => $supplierId,
+            'purchased_at' => '2026-12-08',
+            'description' => 'Paid purchase',
+            'total' => '5000.00',
+            'initial_payment' => '1000.00',
+            'receipt' => UploadedFile::fake()->create('paid.pdf', 90, 'application/pdf'),
+        ])->assertRedirect();
+
+        $paidPurchase = Purchase::first();
+        $this->delete(route('purchases.delete', $paidPurchase->id))->assertStatus(422);
+        Storage::disk('local')->assertExists($paidPurchase->receipt_path);
+
+        // Purchase without payments can be deleted along with its receipt file
+        $this->post('/purchases', [
+            'supplier_id' => $supplierId,
+            'purchased_at' => '2026-12-08',
+            'description' => 'Unpaid purchase',
+            'total' => '3000.00',
+            'receipt' => UploadedFile::fake()->create('unpaid.pdf', 90, 'application/pdf'),
+        ])->assertRedirect();
+
+        $unpaidPurchase = Purchase::where('description', 'Unpaid purchase')->first();
+        $receiptPath = $unpaidPurchase->receipt_path;
+        Storage::disk('local')->assertExists($receiptPath);
+
+        $this->delete(route('purchases.delete', $unpaidPurchase->id))
+            ->assertRedirect('/?page_name=purchases');
+
+        $this->assertDatabaseMissing('purchases', ['id' => $unpaidPurchase->id]);
+        Storage::disk('local')->assertMissing($receiptPath);
+    }
+}
