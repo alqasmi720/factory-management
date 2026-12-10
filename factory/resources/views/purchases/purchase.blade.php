@@ -47,10 +47,10 @@
                     <h2 class="section-title mb-1">Purchase details</h2>
                     <p class="section-sub mb-0">Supplier invoice summary and notes</p>
                 </div>
-                @if($supplier)
-                    <a class="btn btn-sm btn-outline-primary" href="/?page_name=supplier&id={{$supplier->id}}">
-                        <i class="bi bi-truck"></i>Supplier account
-                    </a>
+                @if($supplier && $record->status === 'Open' && (float) $purchaseBalance > 0)
+                    <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#purchasePaymentModal">
+                        <i class="bi bi-cash-coin"></i>Record payment
+                    </button>
                 @endif
             </div>
             <div class="row g-3">
@@ -159,3 +159,56 @@
         </div>
     </div>
 </div>
+
+@if($supplier && $record->status === 'Open' && (float) $purchaseBalance > 0)
+    <div class="modal fade" id="purchasePaymentModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form method="post" action="/supplier-payments">
+                    @csrf
+                    <input type="hidden" name="supplier_id" value="{{ $supplier->id }}">
+                    <input type="hidden" name="purchase_id" value="{{ $record->id }}">
+                    <div class="modal-header">
+                        <h5 class="modal-title fw-bold">Record payment for {{ $record->number }}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="notice mb-3">
+                            Remaining for this purchase:
+                            <strong class="tabular-nums">PKR {{ number_format((float) $purchaseBalance, 2) }}</strong>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="purchasePaymentAmount">Amount (PKR)</label>
+                            <input class="form-control" id="purchasePaymentAmount" name="amount" type="number" step=".01" min=".01" max="{{ $purchaseBalance }}" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="purchasePaymentDate">Date and time</label>
+                            <input class="form-control" id="purchasePaymentDate" type="datetime-local" name="paid_at" value="{{ now()->format('Y-m-d\\TH:i') }}" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="purchasePaymentMethod">Payment method</label>
+                            <select class="form-select" id="purchasePaymentMethod" name="method" required>
+                                <option>Cash</option>
+                                <option>Bank transfer</option>
+                                <option>Cheque</option>
+                                <option>Other</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="purchasePaymentReference">Reference</label>
+                            <input class="form-control" id="purchasePaymentReference" name="reference">
+                        </div>
+                        <div>
+                            <label class="form-label" for="purchasePaymentNotes">Notes</label>
+                            <textarea class="form-control" id="purchasePaymentNotes" name="notes" rows="2"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save payment</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+@endif

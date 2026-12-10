@@ -98,6 +98,47 @@ class PurchaseReceiptUploadTest extends TestCase
         $this->get(route('purchases.receipt', $purchase->id))->assertNotFound();
     }
 
+    public function test_purchase_detail_payment_button_records_only_against_that_purchase(): void
+    {
+        $accounts = User::factory()->create(['role' => 'Accounts Staff', 'active' => true]);
+        $this->actingAs($accounts);
+        $supplierId = $this->createSupplier();
+
+        foreach (['First purchase', 'Second purchase'] as $description) {
+            $this->post('/purchases', [
+                'supplier_id' => $supplierId,
+                'purchased_at' => '2026-12-08',
+                'description' => $description,
+                'total' => '1000.00',
+                'initial_payment' => '0',
+            ])->assertRedirect();
+        }
+
+        $purchases = Purchase::orderBy('id')->get();
+        $target = $purchases[0];
+        $other = $purchases[1];
+
+        $this->get('/?page_name=purchase&id=' . $target->id)
+            ->assertOk()
+            ->assertSee('Record payment')
+            ->assertSee('name="purchase_id" value="' . $target->id . '"', false)
+            ->assertDontSee('Supplier account');
+
+        $this->post('/supplier-payments', [
+            'supplier_id' => $supplierId,
+            'purchase_id' => $target->id,
+            'paid_at' => '2026-12-10 10:30:00',
+            'amount' => '375.00',
+            'method' => 'Cash',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $payment = DB::table('supplier_payments')->first();
+        $this->assertSame($target->id, (int) $payment->purchase_id);
+        $this->assertSame(1, DB::table('supplier_payment_allocations')->where('purchase_id', $target->id)->count());
+        $this->assertSame(0, DB::table('supplier_payment_allocations')->where('purchase_id', $other->id)->count());
+        $this->assertSame(0, bccomp('375.00', (string) DB::table('supplier_payment_allocations')->where('purchase_id', $target->id)->sum('amount'), 2));
+    }
+
     public function test_receipt_validation_and_initial_payment_bounds_are_enforced(): void
     {
         Storage::fake('local');
