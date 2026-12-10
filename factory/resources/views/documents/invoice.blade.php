@@ -3,6 +3,11 @@
 @section('content')
 @php
     $factoryAddress = $factoryAddress ?: 'Amin Colony Chowk, Kohat Road Peshawar.';
+    $brandInitials = collect(preg_split('/\s+/', trim($companyName)))
+        ->filter()
+        ->take(2)
+        ->map(fn ($part) => mb_substr($part, 0, 1))
+        ->implode('') ?: 'CO';
     $phones = $factoryPhone
         ? preg_split('/[\s,\/|]+/', trim($factoryPhone), -1, PREG_SPLIT_NO_EMPTY)
         : ['0321-9022723', '0314-9012177'];
@@ -71,9 +76,9 @@
 <img class="abs" src="{{ $ridgeImg }}" style="left:0; top:0; width:105mm; height:9mm;">
 
 {{-- Brand --}}
-<div class="abs fp-monogram" style="left:5mm; top:4.6mm;"><span style="color:#2e8b3e;">F</span><span style="color:#26282b;">P</span></div>
-<div class="abs fp-brand-main" style="left:20mm; top:10mm;">FRONTIER</div>
-<div class="abs fp-brand-sub" style="left:26mm; top:16mm;">Packages</div>
+<div class="abs fp-monogram" style="left:5mm; top:4.6mm;"><span style="color:#2e8b3e;">{{ mb_substr($brandInitials, 0, 1) }}</span><span style="color:#26282b;">{{ mb_substr($brandInitials, 1, 1) }}</span></div>
+<div class="abs fp-brand-main" style="left:20mm; top:10mm; width:38mm; max-height:7mm; overflow:hidden; font-size:15px;">{{ $companyName }}</div>
+
 
 {{-- Tagline + Sr.No. --}}
 <div class="abs" style="left:60mm; top:10.5mm; width:40mm;">

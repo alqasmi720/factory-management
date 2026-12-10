@@ -79,7 +79,7 @@
                     @php($remaining=bccomp((string)$r->total,$paid,2)>0?bcsub((string)$r->total,$paid,2):'0.00')
                     <tr>
                         <td><a href="/?page_name=order&id={{$r->id}}">{{$r->number}}</a></td>
-                        <td>{{$r->customer}}</td>
+                        <td class="fw-bold" style="background: linear-gradient(90deg, #ff758c 0%, #ff1e56 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">{{$r->customer}}</td>
                         <td>{{\Carbon\Carbon::parse($r->ordered_at)->format('d M Y')}}</td>
                         @if(auth()->user()->role!=='Operational Staff')
                             <td>PKR {{number_format((float)$r->total,2)}}</td>

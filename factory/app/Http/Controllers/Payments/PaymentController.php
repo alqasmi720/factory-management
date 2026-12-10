@@ -119,7 +119,36 @@ class PaymentController extends Controller
     public function prepareWorkspace(Request $request, string $page, array $data): array
     {
         if ($page === 'transactions') { abort_unless($request->user()->role!=='Operational Staff',403); $data['customerTransactions']=DB::table('customer_payments')->join('customers','customers.id','=','customer_payments.customer_id')->whereNull('voided_at')->select('customer_payments.*','customers.name as party_name','customers.code as party_code')->when($request->from,fn($q,$v)=>$q->whereDate('paid_at','>=',$v))->when($request->to,fn($q,$v)=>$q->whereDate('paid_at','<=',$v))->latest('paid_at')->paginate(20,['*'],'customer_page')->withQueryString(); $data['supplierTransactions']=DB::table('supplier_payments')->join('suppliers','suppliers.id','=','supplier_payments.supplier_id')->whereNull('voided_at')->select('supplier_payments.*','suppliers.name as party_name','suppliers.code as party_code')->when($request->from,fn($q,$v)=>$q->whereDate('paid_at','>=',$v))->when($request->to,fn($q,$v)=>$q->whereDate('paid_at','<=',$v))->latest('paid_at')->paginate(20,['*'],'supplier_page')->withQueryString(); }
-        if ($page === 'allocate') { abort_unless($request->user()->role!=='Operational Staff',403); $type=$request->query('type','customer'); abort_unless(in_array($type,['customer','supplier']),404); $data['allocationType']=$type; $table=$type.'_payments'; $data['allocationPayment']=DB::table($table)->where('id',$request->payment_id)->whereNull('voided_at')->first() ?? abort(404); $data['allocationTargets']=$type==='customer'?DB::table('orders')->where('customer_id',$data['allocationPayment']->customer_id)->whereNotIn('status',['Cancelled'])->whereRaw('total > (select coalesce(sum(a.amount),0) from customer_payment_allocations a join customer_payments p on p.id=a.customer_payment_id where a.order_id=orders.id and p.voided_at is null)')->orderByDesc('ordered_at')->get():DB::table('purchases')->where('supplier_id',$data['allocationPayment']->supplier_id)->where('status','Open')->whereRaw('total > (select coalesce(sum(a.amount),0) from supplier_payment_allocations a join supplier_payments p on p.id=a.supplier_payment_id where a.purchase_id=purchases.id and p.voided_at is null)')->orderByDesc('purchased_at')->get(); }
+        if ($page === 'allocate') {
+            abort_unless($request->user()->role !== 'Operational Staff', 403);
+            $type = $request->query('type', 'customer');
+            abort_unless(in_array($type, ['customer', 'supplier'], true), 404);
+
+            $data['allocationType'] = $type;
+            $table = $type . '_payments';
+            $payment = DB::table($table)
+                ->where('id', $request->payment_id)
+                ->whereNull('voided_at')
+                ->first() ?? abort(404);
+            $data['allocationPayment'] = $payment;
+
+            $allocationTable = $type . '_payment_allocations';
+            $paymentKey = $type . '_payment_id';
+            $data['allocated'] = DB::table($allocationTable)
+                ->where($paymentKey, $payment->id)
+                ->sum('amount');
+            $data['remainingAlloc'] = bccomp((string) $payment->amount, (string) $data['allocated'], 2) > 0
+                ? bcsub((string) $payment->amount, (string) $data['allocated'], 2)
+                : '0.00';
+
+            $data['allocationTargets'] = $type === 'customer'
+                ? DB::table('orders')->where('customer_id', $payment->customer_id)->whereNotIn('status', ['Cancelled'])
+                    ->whereRaw('total > (select coalesce(sum(a.amount),0) from customer_payment_allocations a join customer_payments p on p.id=a.customer_payment_id where a.order_id=orders.id and p.voided_at is null)')
+                    ->orderByDesc('ordered_at')->get()
+                : DB::table('purchases')->where('supplier_id', $payment->supplier_id)->where('status', 'Open')
+                    ->whereRaw('total > (select coalesce(sum(a.amount),0) from supplier_payment_allocations a join supplier_payments p on p.id=a.supplier_payment_id where a.purchase_id=purchases.id and p.voided_at is null)')
+                    ->orderByDesc('purchased_at')->get();
+        }
         return $data;
     }
 }

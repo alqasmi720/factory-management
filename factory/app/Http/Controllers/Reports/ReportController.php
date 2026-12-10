@@ -49,7 +49,7 @@ class ReportController extends Controller
         $filters = $this->validatedFilters($request);
         $data = [
             'filters' => $filters,
-            'companyName' => DB::table('business_settings')->where('key', 'factory_name')->value('value') ?: config('app.name'),
+            'companyName' => config('app.name'),
             'printedAt' => now(),
         ];
 

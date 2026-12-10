@@ -1,5 +1,3 @@
-@php($allocated=DB::table($allocationType.'_payment_allocations')->where($allocationType.'_payment_id',$allocationPayment->id)->sum('amount'))
-@php($remainingAlloc = bccomp((string)$allocationPayment->amount, (string)$allocated, 2) > 0 ? bcsub((string)$allocationPayment->amount, (string)$allocated, 2) : '0.00')
 <div class="heading">
     <div>
         <h1>Allocate {{$allocationPayment->number}}</h1>

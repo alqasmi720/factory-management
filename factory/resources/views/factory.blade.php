@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>{{ ucfirst(str_replace('-',' ',$page)) }} · FactoryOS</title>
+    <title>{{ ucfirst(str_replace('-',' ',$page)) }} · {{ $companyName }}</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     @include('factory-theme')
@@ -13,7 +13,7 @@
     <aside class="sidebar" id="sidebar">
         <a class="brand" href="/?page_name=dashboard">
             <span class="brandmark"><i class="bi bi-buildings"></i></span>
-            <span>FactoryOS<small class="d-block">Manufacturing Platform</small></span>
+            <span>{{ $companyName }}<small class="d-block">Manufacturing Platform</small></span>
         </a>
         @php($navGroups=[
             ['Overview',[['dashboard','Dashboard','bi-grid-1x2']]],

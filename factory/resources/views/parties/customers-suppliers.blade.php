@@ -46,10 +46,10 @@
             <tbody>
                 @forelse($rows as $r)
                     @php($stat=$rowStats[$r->id]??null)
-                    @php($count=$stat?$stat['count']:($isCustomer?DB::table('orders')->where('customer_id',$r->id)->count():DB::table('purchases')->where('supplier_id',$r->id)->count()))
-                    @php($total=$stat?$stat['total']:($isCustomer?DB::table('orders')->where('customer_id',$r->id)->sum('total'):DB::table('purchases')->where('supplier_id',$r->id)->sum('total')))
-                    @php($paid=$stat?$stat['paid']:($isCustomer?$ledger->customerPayments($r->id):$ledger->supplierPayments($r->id)))
-                    @php($bal=$stat?$stat['balance']:($isCustomer?$ledger->customerBalance($r->id):$ledger->supplierBalance($r->id)))
+                    @php($count=$stat['count'] ?? 0)
+                    @php($total=$stat['total'] ?? 0)
+                    @php($paid=$stat['paid'] ?? 0)
+                    @php($bal=$stat['balance'] ?? 0)
                     <tr>
                         <td><span class="pill">{{$r->code}}</span></td>
                         <td>
