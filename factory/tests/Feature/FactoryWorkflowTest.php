@@ -29,8 +29,11 @@ class FactoryWorkflowTest extends TestCase
         $this->assertSame(0,bccomp('25.00',(string)DB::table('customer_payment_allocations')->sum('amount'),2));
         $this->assertSame('CR-'.now()->year.'-000001',DB::table('customer_payments')->value('number'));
         $this->get('/documents/orders/'.$order->id.'/invoice')->assertOk()->assertSee('Crescent Cartons');
-        $invoicePdf=$this->get('/documents/orders/'.$order->id.'/invoice.pdf')->assertOk()->assertHeader('content-type','application/pdf');
-        $this->assertStringStartsWith('%PDF',$invoicePdf->getContent());
+        $this->get('/documents/orders/'.$order->id.'/invoice.pdf')
+            ->assertOk()
+            ->assertHeader('content-type','text/html; charset=utf-8')
+            ->assertSee('Print / Save as PDF')
+            ->assertSee('window.print()');
         $this->get('/documents/customers/'.$customer->id.'/statement')->assertOk()->assertSee('Opening balance');
         $statementPdf=$this->get('/documents/customers/'.$customer->id.'/statement.pdf')->assertOk()->assertHeader('content-type','application/pdf');
         $this->assertStringStartsWith('%PDF',$statementPdf->getContent());
@@ -69,6 +72,38 @@ class FactoryWorkflowTest extends TestCase
         $this->assertSame('CUS-0001',$customer->code);
         $this->assertDatabaseHas('orders',['customer_id'=>$customer->id,'total'=>'100.00']);
         $this->assertDatabaseHas('audit_logs',['action'=>'created','record_type'=>'customer']);
+    }
+
+    public function test_order_payment_modal_is_above_the_page_and_reopens_after_validation_errors(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'Administrator / Owner']));
+        $this->post('/parties/customer', ['name' => 'Modal Customer'])->assertRedirect();
+        $customer = DB::table('customers')->firstOrFail();
+        $this->post('/orders', [
+            'customer_id' => $customer->id,
+            'items' => [['product_type' => 'Test box', 'unit' => 'mm', 'quantity' => 1, 'unit_price' => '100.00']],
+        ])->assertRedirect();
+        $order = DB::table('orders')->firstOrFail();
+
+        $this->get('/?page_name=order&id=' . $order->id)
+            ->assertOk()
+            ->assertSee('id="paymentModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="false" style="z-index: 2000;"', false);
+
+        $url = '/?page_name=order&id=' . $order->id;
+        $this->from($url)->post('/payments/customer', [
+            '_payment_form' => '1',
+            'party_id' => $customer->id,
+            'order_id' => $order->id,
+            'amount' => '150.00',
+            'paid_at' => now()->format('Y-m-d H:i:s'),
+            'method' => 'Cash',
+        ])->assertRedirect($url)->assertSessionHasErrors('amount');
+
+        $this->get($url)
+            ->assertOk()
+            ->assertSee("const modal = document.getElementById('paymentModal')", false)
+            ->assertSee('Payment exceeds the outstanding balance.')
+            ->assertSee('value="150.00"', false);
     }
 
     public function test_active_dimension_formulas_calculate_and_persist_per_order_item(): void

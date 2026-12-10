@@ -35,9 +35,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>{{ $companyName }} · {{ $reportTitle }}</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
+    <link href="{{ parse_url(asset('css/fonts.css'), PHP_URL_PATH) }}" rel="stylesheet">
     <style>
         * { box-sizing: border-box; }
         :root { --ink:#111827; --muted:#6b7280; --line:#e5e7eb; --soft:#f6f7f9; --brand:#1f6f3a; --due:#b42318; }
@@ -124,7 +122,7 @@
         .sum .r.grand span:first-child { color:#fff; }
 
         .empty { padding:12mm 0; text-align:center; color:var(--muted); border:1px dashed var(--line); border-radius:3mm; }
-        .urdu { font-family:"Noto Nastaliq Urdu", "Noto Naskh Arabic", serif; line-height:1.9; }
+        .urdu { font-family:"Noto Nastaliq Urdu", "Noto Naskh Arabic", Tahoma, "Segoe UI", Arial, sans-serif; line-height:1.9; }
 
         .footer { margin-top:10mm; padding-top:3mm; border-top:1px solid var(--line); display:flex; justify-content:space-between; gap:8mm; font-size:10px; color:var(--muted); }
 

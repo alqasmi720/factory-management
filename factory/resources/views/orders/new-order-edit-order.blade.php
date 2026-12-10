@@ -287,7 +287,8 @@
 
         async function searchProducts(term) {
             const currentRequest = ++requestNumber;
-            results.replaceChildren();
+            results.innerHTML = '<div class="loading-skeleton" aria-hidden="true"><span class="loading-skeleton-line"></span><span class="loading-skeleton-line"></span><span class="loading-skeleton-line"></span></div>';
+            results.classList.remove('d-none');
             try {
                 const response = await fetch('/products/search?q=' + encodeURIComponent(term), {
                     headers: { Accept: 'application/json' }
@@ -298,6 +299,7 @@
 
                 const products = await response.json();
                 if (currentRequest !== requestNumber) return;
+                results.replaceChildren();
 
                 if (!products.length) {
                     const empty = document.createElement('div');
@@ -323,6 +325,7 @@
                 results.classList.remove('d-none');
             } catch (error) {
                 if (currentRequest !== requestNumber) return;
+                results.replaceChildren();
                 const failure = document.createElement('div');
                 failure.className = 'list-group-item text-danger small';
                 failure.textContent = 'Could not load products. You can still enter a custom item name.';

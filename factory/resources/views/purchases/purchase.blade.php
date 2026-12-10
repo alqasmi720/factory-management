@@ -169,7 +169,7 @@
     </div>
 </div>
 
-<div class="modal fade" id="purchaseEditModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="purchaseEditModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="false" style="z-index: 2000;">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <form method="post" action="{{ route('purchases.update', $record->id) }}" enctype="multipart/form-data">
@@ -179,48 +179,48 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
-                    @if($errors->any())
+                    @if($errors->purchaseEdit->any())
                         <div class="alert alert-danger" role="alert">
-                            <ul class="mb-0">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+                            <ul class="mb-0">@foreach($errors->purchaseEdit->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
                         </div>
                     @endif
                     <div class="row g-3">
                         <div class="col-md-6">
                             <label class="form-label" for="editPurchaseSupplier">Supplier</label>
-                            <select class="form-select @error('supplier_id') is-invalid @enderror" id="editPurchaseSupplier" name="supplier_id" required>
+                            <select class="form-select @error('supplier_id', 'purchaseEdit') is-invalid @enderror" id="editPurchaseSupplier" name="supplier_id" required>
                                 @foreach($supplierList as $supplierOption)
                                     <option value="{{ $supplierOption->id }}" @selected(old('supplier_id', $record->supplier_id) == $supplierOption->id)>{{ $supplierOption->code }} · {{ $supplierOption->name }}</option>
                                 @endforeach
                             </select>
-                            @error('supplier_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            @error('supplier_id', 'purchaseEdit')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             @if($hasPayments)<small class="text-secondary">Supplier cannot be changed once a payment has been recorded.</small>@endif
                         </div>
                         <div class="col-md-6">
                             <label class="form-label" for="editPurchaseDate">Purchase date</label>
-                            <input class="form-control @error('purchased_at') is-invalid @enderror" id="editPurchaseDate" type="date" name="purchased_at" value="{{ old('purchased_at', $record->purchased_at->format('Y-m-d')) }}" required>
-                            @error('purchased_at')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            <input class="form-control @error('purchased_at', 'purchaseEdit') is-invalid @enderror" id="editPurchaseDate" type="date" name="purchased_at" value="{{ old('purchased_at', $record->purchased_at->format('Y-m-d')) }}" required>
+                            @error('purchased_at', 'purchaseEdit')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
                         <div class="col-12">
                             <label class="form-label" for="editPurchaseDescription">Description</label>
-                            <input class="form-control @error('description') is-invalid @enderror" id="editPurchaseDescription" name="description" maxlength="180" value="{{ old('description', $record->description) }}" required>
-                            @error('description')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            <input class="form-control @error('description', 'purchaseEdit') is-invalid @enderror" id="editPurchaseDescription" name="description" maxlength="180" value="{{ old('description', $record->description) }}" required>
+                            @error('description', 'purchaseEdit')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
                         <div class="col-md-6">
                             <label class="form-label" for="editPurchaseTotal">Total amount (PKR)</label>
-                            <input class="form-control tabular-nums @error('total') is-invalid @enderror" id="editPurchaseTotal" type="number" name="total" min=".01" step=".01" value="{{ old('total', $record->total) }}" required>
-                            @error('total')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            <input class="form-control tabular-nums @error('total', 'purchaseEdit') is-invalid @enderror" id="editPurchaseTotal" type="number" name="total" min=".01" step=".01" value="{{ old('total', $record->total) }}" required>
+                            @error('total', 'purchaseEdit')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             <small class="text-secondary">Cannot be less than payments already recorded ({{ number_format((float) $paid, 2) }} PKR).</small>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label" for="editPurchaseReceipt">Supplier receipt</label>
-                            <input class="form-control @error('receipt') is-invalid @enderror" id="editPurchaseReceipt" type="file" name="receipt" accept="image/jpeg,image/png,image/webp,application/pdf">
-                            @error('receipt')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            <input class="form-control @error('receipt', 'purchaseEdit') is-invalid @enderror" id="editPurchaseReceipt" type="file" name="receipt" accept="image/jpeg,image/png,image/webp,application/pdf">
+                            @error('receipt', 'purchaseEdit')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             <small class="text-secondary">Leave empty to keep the current receipt. Uploading a file replaces it.</small>
                         </div>
                         <div class="col-12">
                             <label class="form-label" for="editPurchaseNotes">Notes</label>
-                            <textarea class="form-control @error('notes') is-invalid @enderror" id="editPurchaseNotes" name="notes" rows="3">{{ old('notes', $record->notes) }}</textarea>
-                            @error('notes')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            <textarea class="form-control @error('notes', 'purchaseEdit') is-invalid @enderror" id="editPurchaseNotes" name="notes" rows="3">{{ old('notes', $record->notes) }}</textarea>
+                            @error('notes', 'purchaseEdit')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
                     </div>
                 </div>
@@ -234,11 +234,12 @@
 </div>
 
 @if($supplier && $record->status === 'Open' && (float) $purchaseBalance > 0)
-    <div class="modal fade" id="purchasePaymentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade" id="purchasePaymentModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="false" style="z-index: 2000;">
         <div class="modal-dialog">
             <div class="modal-content">
                 <form method="post" action="/supplier-payments">
                     @csrf
+                    <input type="hidden" name="_payment_form" value="1">
                     <input type="hidden" name="supplier_id" value="{{ $supplier->id }}">
                     <input type="hidden" name="purchase_id" value="{{ $record->id }}">
                     <div class="modal-header">
@@ -246,34 +247,39 @@
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body">
+                        @if(old('_payment_form') && $errors->default->any())
+                            <div class="alert alert-danger" role="alert">
+                                <ul class="mb-0">@foreach($errors->default->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+                            </div>
+                        @endif
                         <div class="notice mb-3">
                             Remaining for this purchase:
                             <strong class="tabular-nums">PKR {{ number_format((float) $purchaseBalance, 2) }}</strong>
                         </div>
                         <div class="mb-3">
                             <label class="form-label" for="purchasePaymentAmount">Amount (PKR)</label>
-                            <input class="form-control" id="purchasePaymentAmount" name="amount" type="number" step=".01" min=".01" max="{{ $purchaseBalance }}" required>
+                            <input class="form-control" id="purchasePaymentAmount" name="amount" type="number" step=".01" min=".01" max="{{ $purchaseBalance }}" value="{{ old('_payment_form') ? old('amount') : '' }}" required>
                         </div>
                         <div class="mb-3">
                             <label class="form-label" for="purchasePaymentDate">Date and time</label>
-                            <input class="form-control" id="purchasePaymentDate" type="datetime-local" name="paid_at" value="{{ now()->format('Y-m-d\\TH:i') }}" required>
+                            <input class="form-control" id="purchasePaymentDate" type="datetime-local" name="paid_at" value="{{ old('_payment_form') ? old('paid_at', now()->format('Y-m-d\TH:i')) : now()->format('Y-m-d\TH:i') }}" required>
                         </div>
                         <div class="mb-3">
                             <label class="form-label" for="purchasePaymentMethod">Payment method</label>
                             <select class="form-select" id="purchasePaymentMethod" name="method" required>
-                                <option>Cash</option>
-                                <option>Bank transfer</option>
-                                <option>Cheque</option>
-                                <option>Other</option>
+                                <option @selected(old('_payment_form') && old('method') === 'Cash')>Cash</option>
+                                <option @selected(old('_payment_form') && old('method') === 'Bank transfer')>Bank transfer</option>
+                                <option @selected(old('_payment_form') && old('method') === 'Cheque')>Cheque</option>
+                                <option @selected(old('_payment_form') && old('method') === 'Other')>Other</option>
                             </select>
                         </div>
                         <div class="mb-3">
                             <label class="form-label" for="purchasePaymentReference">Reference</label>
-                            <input class="form-control" id="purchasePaymentReference" name="reference">
+                            <input class="form-control" id="purchasePaymentReference" name="reference" value="{{ old('_payment_form') ? old('reference') : '' }}">
                         </div>
                         <div>
                             <label class="form-label" for="purchasePaymentNotes">Notes</label>
-                            <textarea class="form-control" id="purchasePaymentNotes" name="notes" rows="2"></textarea>
+                            <textarea class="form-control" id="purchasePaymentNotes" name="notes" rows="2">{{ old('_payment_form') ? old('notes') : '' }}</textarea>
                         </div>
                     </div>
                     <div class="modal-footer">
@@ -286,10 +292,19 @@
     </div>
 @endif
 
-@if($errors->any())
+<script>
+    // Bootstrap modals must sit outside transformed app-shell containers; otherwise
+    // the backdrop can paint above the dialog and make the form appear frozen.
+    ['purchaseEditModal', 'purchasePaymentModal'].forEach((id) => {
+        const modal = document.getElementById(id);
+        if (modal) document.body.appendChild(modal);
+    });
+</script>
+
+@if(old('_payment_form') && $errors->default->any())
     <script>
         document.addEventListener('DOMContentLoaded', () => {
-            const modal = document.getElementById('purchaseEditModal');
+            const modal = document.getElementById('purchasePaymentModal');
             if (modal) bootstrap.Modal.getOrCreateInstance(modal).show();
         });
     </script>

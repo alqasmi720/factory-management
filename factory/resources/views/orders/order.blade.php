@@ -173,10 +173,11 @@
 </div>
 
 @if(auth()->user()->role!=="Operational Staff")
-<div class="modal fade" id="paymentModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="paymentModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="false" style="z-index: 2000;">
     <div class="modal-dialog">
         <div class="modal-content">
             <form method="post" action="/payments/customer">@csrf
+                <input type="hidden" name="_payment_form" value="1">
                 <input type="hidden" name="party_id" value="{{$record->customer_id}}">
                 <input type="hidden" name="order_id" value="{{$record->id}}">
                 <div class="modal-header">
@@ -184,30 +185,33 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
+                    @if(old('_payment_form') && (int) old('order_id') === (int) $record->id && $errors->default->any())
+                        <div class="alert alert-danger" role="alert"><ul class="mb-0">@foreach($errors->default->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
+                    @endif
                     <div class="notice mb-3">Outstanding balance: <strong class="tabular-nums">PKR {{number_format(max(0,$record->total-$paid),2)}}</strong></div>
                     <div class="mb-3">
                         <label class="form-label">Amount (PKR)</label>
-                        <input class="form-control" name="amount" type="number" step=".01" min=".01" max="{{max(0,$record->total-$paid)}}" required>
+                        <input class="form-control" name="amount" type="number" step=".01" min=".01" max="{{max(0,$record->total-$paid)}}" value="{{ old('_payment_form') && (int) old('order_id') === (int) $record->id ? old('amount') : '' }}" required>
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Date and time</label>
-                        <input class="form-control" type="datetime-local" name="paid_at" value="{{now()->format('Y-m-d\TH:i')}}" required>
+                        <input class="form-control" type="datetime-local" name="paid_at" value="{{old('_payment_form') && (int) old('order_id') === (int) $record->id ? old('paid_at', now()->format('Y-m-d\TH:i')) : now()->format('Y-m-d\TH:i')}}" required>
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Payment method</label>
                         <select class="form-select" name="method">
-                            <option>Cash</option>
-                            <option>Bank transfer</option>
-                            <option>Cheque</option>
-                            <option>Other</option>
+                            <option @selected(old('_payment_form') && (int) old('order_id') === (int) $record->id && old('method') === 'Cash')>Cash</option>
+                            <option @selected(old('_payment_form') && (int) old('order_id') === (int) $record->id && old('method') === 'Bank transfer')>Bank transfer</option>
+                            <option @selected(old('_payment_form') && (int) old('order_id') === (int) $record->id && old('method') === 'Cheque')>Cheque</option>
+                            <option @selected(old('_payment_form') && (int) old('order_id') === (int) $record->id && old('method') === 'Other')>Other</option>
                         </select>
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Reference</label>
-                        <input class="form-control" name="reference">
+                        <input class="form-control" name="reference" value="{{ old('_payment_form') && (int) old('order_id') === (int) $record->id ? old('reference') : '' }}">
                     </div>
                     <label class="form-label">Notes</label>
-                    <textarea class="form-control" name="notes" rows="2"></textarea>
+                    <textarea class="form-control" name="notes" rows="2">{{ old('_payment_form') && (int) old('order_id') === (int) $record->id ? old('notes') : '' }}</textarea>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -217,4 +221,16 @@
         </div>
     </div>
 </div>
+<script>
+    const orderPaymentModal = document.getElementById('paymentModal');
+    if (orderPaymentModal) document.body.appendChild(orderPaymentModal);
+</script>
+@if(old('_payment_form') && (int) old('order_id') === (int) $record->id && $errors->default->any())
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const modal = document.getElementById('paymentModal');
+            if (modal && window.bootstrap) bootstrap.Modal.getOrCreateInstance(modal).show();
+        });
+    </script>
+@endif
 @endif

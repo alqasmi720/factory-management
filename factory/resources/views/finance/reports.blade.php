@@ -70,16 +70,16 @@
                 <thead><tr><th>What</th><th>Details</th><th class="text-end">Amount (PKR)</th></tr></thead>
                 <tbody>
                     <tr class="table-light"><th colspan="3">Sales</th></tr>
-                    <tr><td>Total sales</td><td>Orders placed during this period.</td><td class="text-end">{{ number_format($summary['sales_owed'], 2) }}</td></tr>
-                    <tr><td>Received</td><td>Payments linked to these orders, including payments made later.</td><td class="text-end">{{ number_format($summary['sales_received'], 2) }}</td></tr>
-                    <tr class="fw-bold"><td>Still to receive</td><td>What remains unpaid on these orders.</td><td class="text-end">{{ number_format($summary['sales_remaining'], 2) }}</td></tr>
-                    <tr><td>Old balance (from before this period)</td><td>What customers already owed before the start date.</td><td class="text-end">{{ number_format($summary['customer_opening_balances'], 2) }}</td></tr>
+                    <tr><td>Total sales</td><td>Orders placed during this period.</td><td class="text-end" data-count-value="{{ $summary['sales_owed'] }}" data-count-final="{{ number_format($summary['sales_owed'], 2) }}">{{ number_format($summary['sales_owed'], 2) }}</td></tr>
+                    <tr><td>Received</td><td>Payments linked to these orders, including payments made later.</td><td class="text-end" data-count-value="{{ $summary['sales_received'] }}" data-count-final="{{ number_format($summary['sales_received'], 2) }}">{{ number_format($summary['sales_received'], 2) }}</td></tr>
+                    <tr class="fw-bold"><td>Still to receive</td><td>What remains unpaid on these orders.</td><td class="text-end" data-count-value="{{ $summary['sales_remaining'] }}" data-count-final="{{ number_format($summary['sales_remaining'], 2) }}">{{ number_format($summary['sales_remaining'], 2) }}</td></tr>
+                    <tr><td>Old balance (from before this period)</td><td>What customers already owed before the start date.</td><td class="text-end" data-count-value="{{ $summary['customer_opening_balances'] }}" data-count-final="{{ number_format($summary['customer_opening_balances'], 2) }}">{{ number_format($summary['customer_opening_balances'], 2) }}</td></tr>
 
                     <tr class="table-light"><th colspan="3">Purchases</th></tr>
-                    <tr><td>Total purchases</td><td>Purchases made during this period.</td><td class="text-end">{{ number_format($summary['purchases_owed'], 2) }}</td></tr>
-                    <tr><td>Paid</td><td>Payments linked to these purchases, including payments made later.</td><td class="text-end">{{ number_format($summary['purchases_paid'], 2) }}</td></tr>
-                    <tr class="fw-bold"><td>Still to pay</td><td>What remains unpaid on these purchases.</td><td class="text-end">{{ number_format($summary['purchases_remaining'], 2) }}</td></tr>
-                    <tr><td>Old balance (from before this period)</td><td>What we already owed suppliers before the start date.</td><td class="text-end">{{ number_format($summary['supplier_opening_balances'], 2) }}</td></tr>
+                    <tr><td>Total purchases</td><td>Purchases made during this period.</td><td class="text-end" data-count-value="{{ $summary['purchases_owed'] }}" data-count-final="{{ number_format($summary['purchases_owed'], 2) }}">{{ number_format($summary['purchases_owed'], 2) }}</td></tr>
+                    <tr><td>Paid</td><td>Payments linked to these purchases, including payments made later.</td><td class="text-end" data-count-value="{{ $summary['purchases_paid'] }}" data-count-final="{{ number_format($summary['purchases_paid'], 2) }}">{{ number_format($summary['purchases_paid'], 2) }}</td></tr>
+                    <tr class="fw-bold"><td>Still to pay</td><td>What remains unpaid on these purchases.</td><td class="text-end" data-count-value="{{ $summary['purchases_remaining'] }}" data-count-final="{{ number_format($summary['purchases_remaining'], 2) }}">{{ number_format($summary['purchases_remaining'], 2) }}</td></tr>
+                    <tr><td>Old balance (from before this period)</td><td>What we already owed suppliers before the start date.</td><td class="text-end" data-count-value="{{ $summary['supplier_opening_balances'] }}" data-count-final="{{ number_format($summary['supplier_opening_balances'], 2) }}">{{ number_format($summary['supplier_opening_balances'], 2) }}</td></tr>
                 </tbody>
             </table>
         </div>

@@ -157,24 +157,50 @@
     if (!form || !select) return;
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const res = await fetch('/product-types', {
-            method: 'POST',
-            headers: {
-                'Accept': 'application/json',
-                'X-CSRF-TOKEN': form.querySelector('input[name="_token"]').value,
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ name: nameInput.value }),
-        });
-        if (res.ok) {
-            const type = await res.json();
-            const opt = new Option(type.name, type.id, true, true);
-            select.add(opt);
-            nameInput.value = '';
-            bootstrap.Modal.getInstance(document.getElementById('quickProductTypeModal'))?.hide();
-        } else {
-            form.submit();
+        const button = e.submitter || form.querySelector('button[type="submit"]');
+        const spinner = document.createElement('span');
+        spinner.className = 'submit-spinner';
+        spinner.setAttribute('aria-hidden', 'true');
+        button?.classList.add('is-submitting');
+        button?.setAttribute('aria-busy', 'true');
+        button?.appendChild(spinner);
+        if (button) button.disabled = true;
+
+        try {
+            const res = await fetch('/product-types', {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': form.querySelector('input[name="_token"]').value,
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ name: nameInput.value }),
+            });
+            if (res.ok) {
+                const type = await res.json();
+                const opt = new Option(type.name, type.id, true, true);
+                select.add(opt);
+                nameInput.value = '';
+                bootstrap.Modal.getInstance(document.getElementById('quickProductTypeModal'))?.hide();
+                if (button) {
+                    button.disabled = false;
+                    button.classList.remove('is-submitting');
+                    button.removeAttribute('aria-busy');
+                }
+                spinner.remove();
+                return;
+            }
+        } catch (error) {
+            // Fall back to the standard form response when the local request fails.
         }
+
+        if (button) {
+            button.disabled = false;
+            button.classList.remove('is-submitting');
+            button.removeAttribute('aria-busy');
+        }
+        spinner.remove();
+        form.submit();
     });
 })();
 </script>

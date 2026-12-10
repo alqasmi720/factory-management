@@ -29,6 +29,18 @@
 @endphp
 
 <style>
+    @font-face {
+        font-family: 'Noto Nastaliq Urdu';
+        font-style: normal;
+        font-weight: 400;
+        src: url('{{ parse_url(asset('fonts/noto-nastaliq-urdu-400.woff2'), PHP_URL_PATH) }}') format('woff2');
+    }
+    @font-face {
+        font-family: 'Noto Naskh Arabic';
+        font-style: normal;
+        font-weight: 400;
+        src: url('{{ parse_url(asset('fonts/noto-naskh-arabic-400.woff2'), PHP_URL_PATH) }}') format('woff2');
+    }
     .abs { position: absolute; }
     .dot-v { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px solid #5b5f63; }
 
@@ -51,7 +63,7 @@
     .fp-item-name { font-weight: bold; }
     .fp-item-meta { font-size: 6.5px; color: #55595e; line-height: 8px; }
     .fp-item-detail { font-size: 6.5px; color: #2b2d30; line-height: 8px; }
-    .fp-urdu { font-family: 'DejaVu Sans', sans-serif; font-weight: normal; font-size: 7.5px; }
+    .fp-urdu { font-family: 'Noto Nastaliq Urdu', 'Noto Naskh Arabic', Tahoma, 'Segoe UI', Arial, sans-serif; font-weight: normal; font-size: 7.5px; }
 
     .fp-label { font-size: 8px; font-weight: bold; text-align: right; width: 16mm; }
     .fp-box { border: 1px solid #5b5f63; border-radius: 1.6mm; height: 5mm; width: 23mm; padding: 0 2mm; text-align: right; font-size: 8.6px; font-weight: bold; line-height: 4mm; }
@@ -138,7 +150,7 @@
                         @if($item->length || $item->width || $item->height)
                             <div class="fp-item-detail">Dimensions: Length {{ $item->length ?? '—' }}, Width {{ $item->width ?? '—' }}, Height {{ $item->height ?? '—' }} {{ $item->unit }}</div>
                         @endif
-                        <div class="fp-item-detail">Nali (<span class="fp-urdu">&#xFBFD;&#xFEDF;&#xFE8E;&#xFEE7;</span>): {{ $item->nali !== null ? rtrim(rtrim(number_format((float) $item->nali, 2, '.', ''), '0'), '.') : '—' }} &nbsp; Kat (<span class="fp-urdu">&#xFB66;&#xFE8E;&#xFB90;</span>): {{ $item->kat !== null ? rtrim(rtrim(number_format((float) $item->kat, 2, '.', ''), '0'), '.') : '—' }}</div>
+                        <div class="fp-item-detail">Nali (<span class="fp-urdu">نالی</span>): {{ $item->nali !== null ? rtrim(rtrim(number_format((float) $item->nali, 2, '.', ''), '0'), '.') : '—' }} &nbsp; Kat (<span class="fp-urdu">کاٹ</span>): {{ $item->kat !== null ? rtrim(rtrim(number_format((float) $item->kat, 2, '.', ''), '0'), '.') : '—' }}</div>
                     </td>
                     <td class="c-rate">{{ number_format($item->unit_price, 0) }}</td>
                     <td class="c-amt">{{ number_format($item->line_total, 0) }}</td>

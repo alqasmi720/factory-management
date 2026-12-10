@@ -130,6 +130,8 @@ class PurchaseReceiptUploadTest extends TestCase
             ->assertOk()
             ->assertSee('Record payment')
             ->assertSee('name="purchase_id" value="' . $target->id . '"', false)
+            ->assertSee('id="purchasePaymentModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="false" style="z-index: 2000;"', false)
+            ->assertSee('value="' . now()->format('Y-m-d\\TH:i') . '"', false)
             ->assertDontSee('Supplier account');
 
         $this->post('/supplier-payments', [
@@ -145,6 +147,22 @@ class PurchaseReceiptUploadTest extends TestCase
         $this->assertSame(1, DB::table('supplier_payment_allocations')->where('purchase_id', $target->id)->count());
         $this->assertSame(0, DB::table('supplier_payment_allocations')->where('purchase_id', $other->id)->count());
         $this->assertSame(0, bccomp('375.00', (string) DB::table('supplier_payment_allocations')->where('purchase_id', $target->id)->sum('amount'), 2));
+
+        $this->from('/?page_name=purchase&id=' . $target->id)->post('/supplier-payments', [
+            '_payment_form' => '1',
+            'supplier_id' => $supplierId,
+            'purchase_id' => $target->id,
+            'paid_at' => '2026-12-10 10:30:00',
+            'amount' => '700.00',
+            'method' => 'Cash',
+        ])->assertRedirect('/?page_name=purchase&id=' . $target->id)->assertSessionHasErrors('amount');
+
+        $this->get('/?page_name=purchase&id=' . $target->id)
+            ->assertOk()
+            ->assertSee("const modal = document.getElementById('purchasePaymentModal')", false)
+            ->assertDontSee("const modal = document.getElementById('purchaseEditModal')", false)
+            ->assertSee('Payment exceeds the outstanding balance.')
+            ->assertSee('value="700.00"', false);
     }
 
     public function test_purchase_detail_allows_editing_purchase_fields_and_protects_recorded_payments(): void

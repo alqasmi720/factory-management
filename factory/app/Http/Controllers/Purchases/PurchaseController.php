@@ -99,7 +99,7 @@ class PurchaseController extends Controller
 
     public function updatePurchase(Request $request, int $id, AuditLogger $audit)
     {
-        $values = $request->validate([
+        $values = $request->validateWithBag('purchaseEdit', [
             'supplier_id' => 'required|integer|exists:suppliers,id',
             'purchased_at' => 'required|date',
             'description' => 'required|string|max:180',

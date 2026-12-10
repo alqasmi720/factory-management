@@ -32,7 +32,7 @@
             <div class="kpi-top">
                 <div>
                     <div class="kpi-label mt-0">{{$label}}</div>
-                    <div class="kpi-value tabular-nums">{{$value}}</div>
+                    <div class="kpi-value tabular-nums" data-count-value="{{ preg_replace('/[^0-9.\\-]/', '', (string) $value) }}" data-count-final="{{ $value }}">{{$value}}</div>
                 </div>
                 <span class="kpi-icon {{$gradClass}}"><i class="bi {{$icon}}"></i></span>
             </div>

@@ -198,10 +198,11 @@ class ProductManagementTest extends TestCase
             ->assertSee('Retail Shopping Bag')
             ->assertSee('80 GSM');
 
-        $pdf = $this->get('/documents/orders/' . $order->id . '/invoice.pdf')
+        $this->get('/documents/orders/' . $order->id . '/invoice.pdf')
             ->assertOk()
-            ->assertHeader('content-type', 'application/pdf');
-        $this->assertStringStartsWith('%PDF', $pdf->getContent());
+            ->assertHeader('content-type', 'text/html; charset=utf-8')
+            ->assertSee('Print / Save as PDF')
+            ->assertSee('window.print()');
 
         // Now change product from 80 GSM to 100 GSM and deactivate it
         $product->update([
@@ -283,8 +284,11 @@ class ProductManagementTest extends TestCase
             ->assertSee('Legacy Carton')
             ->assertSee('500.00');
 
-        $pdf = $this->get('/documents/orders/' . $orderId . '/invoice.pdf')->assertOk();
-        $this->assertStringStartsWith('%PDF', $pdf->getContent());
+        $this->get('/documents/orders/' . $orderId . '/invoice.pdf')
+            ->assertOk()
+            ->assertHeader('content-type', 'text/html; charset=utf-8')
+            ->assertSee('Print / Save as PDF')
+            ->assertSee('window.print()');
     }
 
     public function test_role_permissions_for_product_management(): void

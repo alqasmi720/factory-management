@@ -4,11 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Staff sign in · FactoryOS</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link href="{{ parse_url(asset('css/fonts.css'), PHP_URL_PATH) }}" rel="stylesheet">
+    <link href="{{ parse_url(asset('vendor/bootstrap/css/bootstrap.min.css'), PHP_URL_PATH) }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ parse_url(asset('vendor/bootstrap-icons/font/bootstrap-icons.min.css'), PHP_URL_PATH) }}">
+    <link href="{{ parse_url(asset('css/animations.css'), PHP_URL_PATH) }}" rel="stylesheet">
     <style>
         body {
             background: #F8F9FA;
@@ -52,7 +51,7 @@
     </style>
 </head>
 <body>
-    <main class="login">
+    <main class="login{{ $errors->any() ? ' has-validation-errors' : '' }}">
         <div class="mark mb-3"><i class="bi bi-buildings"></i></div>
         <h1 class="mb-1">Staff sign in</h1>
         <p class="mb-4">Use your FactoryOS staff account to continue.</p>
@@ -77,5 +76,6 @@
         </form>
         <small class="d-block mt-4">Ask the administrator to provision your staff account.</small>
     </main>
+    <script src="{{ parse_url(asset('js/animations.js'), PHP_URL_PATH) }}"></script>
 </body>
 </html>

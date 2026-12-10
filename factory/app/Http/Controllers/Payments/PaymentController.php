@@ -30,12 +30,16 @@ class PaymentController extends Controller
             if($targetId){
                 $record=DB::table($type==='customer'?'orders':'purchases')->where('id',$targetId)->lockForUpdate()->first();
                 abort_unless($record && $record->{$type.'_id'}==$v['party_id'],404);
-                abort_if($type==='customer' && $record->status==='Cancelled',422,'Cancelled orders cannot receive payments.');
+                if ($type === 'customer' && $record->status === 'Cancelled') {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['order_id' => 'Cancelled orders cannot receive payments.']);
+                }
                 abort_if($type==='supplier' && $record->status!=='Open',422,'Closed purchases cannot receive payments.');
                 $allocTable=$type==='customer'?'customer_payment_allocations':'supplier_payment_allocations';
                 $paymentKey=$type.'_payment_id';
                 $allocated=DB::table($allocTable.' as a')->join($table.' as p','p.id','=','a.'.$paymentKey)->where('a.'.$target,$targetId)->whereNull('p.voided_at')->sum('a.amount');
-                if(bccomp((string)$v['amount'],bcsub((string)$record->total,(string)$allocated,2),2)>0) abort(422,'Payment exceeds the outstanding balance.');
+                if (bccomp((string) $v['amount'], bcsub((string) $record->total, (string) $allocated, 2), 2) > 0) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['amount' => 'Payment exceeds the outstanding balance.']);
+                }
             }
             $id=DB::table($table)->insertGetId([$party=>$v['party_id'],$target=>$targetId,'paid_at'=>$v['paid_at'],'amount'=>$v['amount'],'method'=>$v['method'],'reference'=>$v['reference']??null,'notes'=>$v['notes']??null,'number'=>$numbers->next($type.'_payment',$type==='customer'?'CR':'SP'),'recorded_by'=>auth()->id(),'created_at'=>now(),'updated_at'=>now()]);
             if($targetId) DB::table($type==='customer'?'customer_payment_allocations':'supplier_payment_allocations')->insert([$type.'_payment_id'=>$id,$target=>$targetId,'amount'=>$v['amount'],'created_at'=>now(),'updated_at'=>now()]);
@@ -60,10 +64,16 @@ class PaymentController extends Controller
             $purchase=null;
             if($v['purchase_id']){
                 $purchase=DB::table('purchases')->where('id',$v['purchase_id'])->lockForUpdate()->first() ?? abort(404);
-                abort_unless($purchase->supplier_id==$v['supplier_id'],422);
-                abort_if($purchase->status!=='Open',422,'Closed purchases cannot receive payments.');
+                if ((int) $purchase->supplier_id !== (int) $v['supplier_id']) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['purchase_id' => 'This purchase does not belong to the selected supplier.']);
+                }
+                if ($purchase->status !== 'Open') {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['purchase_id' => 'Closed purchases cannot receive payments.']);
+                }
                 $allocated=DB::table('supplier_payment_allocations as a')->join('supplier_payments as p','p.id','=','a.supplier_payment_id')->where('a.purchase_id',$purchase->id)->whereNull('p.voided_at')->sum('a.amount');
-                abort_if(bccomp((string)$v['amount'],bcsub((string)$purchase->total,(string)$allocated,2),2)>0,422,'Payment exceeds the outstanding balance.');
+                if (bccomp((string) $v['amount'], bcsub((string) $purchase->total, (string) $allocated, 2), 2) > 0) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['amount' => 'Payment exceeds the outstanding balance.']);
+                }
             }
             $id=DB::table('supplier_payments')->insertGetId(['number'=>$numbers->next('supplier_payment','SP'),'supplier_id'=>$v['supplier_id'],'purchase_id'=>$v['purchase_id']??null,'paid_at'=>$v['paid_at'],'amount'=>$v['amount'],'method'=>$v['method'],'reference'=>$v['reference']??null,'notes'=>$v['notes']??null,'recorded_by'=>auth()->id(),'created_at'=>now(),'updated_at'=>now()]);
             if($purchase)DB::table('supplier_payment_allocations')->insert(['supplier_payment_id'=>$id,'purchase_id'=>$purchase->id,'amount'=>$v['amount'],'created_at'=>now(),'updated_at'=>now()]);
