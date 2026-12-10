@@ -305,6 +305,15 @@ a.soft-kpi:hover { transform: translateY(-2px); box-shadow: 0 24px 32px 0 rgba(0
 .alert { border: 0; border-radius: 14px; padding: 14px 18px; font-size: 13.5px; font-weight: 600; box-shadow: 0 8px 20px rgba(0,0,0,0.04); }
 .alert-success { background: #DCFCE7; color: #166534; }
 .alert-danger { background: #FEE2E2; color: #991B1B; }
+.app-toast-container { z-index: 3000; width: min(460px, calc(100vw - 1.5rem)); display: flex; flex-direction: column; gap: 14px; }
+.app-toast { width: 100%; max-width: none; border: 0; border-radius: 4px; color: #fff; box-shadow: 0 8px 22px rgba(15, 23, 42, 0.22); }
+.app-toast .toast-body { display: flex; align-items: center; gap: 14px; padding: 18px 20px; font-size: 14px; font-weight: 600; line-height: 1.45; }
+.app-toast-icon { flex: 0 0 auto; font-size: 23px; line-height: 1; }
+.app-toast .btn-close { flex: 0 0 auto; margin: 0 16px 0 0; filter: invert(1) grayscale(100%) brightness(200%); opacity: .85; }
+.app-toast-info { background: #A800B7; }
+.app-toast-success { background: #4CAF50; }
+.app-toast-warning { background: #FF9800; }
+.app-toast-error { background: #E51C23; }
 .modal-content { border: 0; border-radius: 18px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.2); }
 .modal-header, .modal-footer { border-color: #F1F3F5; padding: 18px 24px; }
 .page-link { font-size: 12.5px; font-weight: 600; color: var(--soft-ink); border-radius: 8px !important; margin: 0 2px; border: 1px solid #E9ECEF; }

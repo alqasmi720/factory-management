@@ -48,6 +48,10 @@
         }
         .btn-primary:hover { background: linear-gradient(135deg, #6820B3 0%, #E00070 100%); }
         .alert-danger { background: #FEE2E2; color: #991B1B; border: 0; border-radius: 12px; font-weight: 600; font-size: 13px; }
+        .login-toast-container { position: fixed; top: 1rem; right: 1rem; z-index: 3000; width: min(460px, calc(100vw - 2rem)); }
+        .login-toast { width: 100%; border: 0; border-radius: 4px; background: #E51C23; color: #fff; box-shadow: 0 8px 22px rgba(15,23,42,.22); }
+        .login-toast .toast-body { display: flex; align-items: center; gap: 14px; padding: 18px 20px; font-weight: 600; font-size: 14px; }
+        .login-toast .btn-close { filter: invert(1) grayscale(100%) brightness(200%); opacity: .85; }
     </style>
 </head>
 <body>
@@ -55,9 +59,6 @@
         <div class="mark mb-3"><i class="bi bi-buildings"></i></div>
         <h1 class="mb-1">Staff sign in</h1>
         <p class="mb-4">Use your FactoryOS staff account to continue.</p>
-        @if($errors->any())
-            <div class="alert alert-danger">{{$errors->first()}}</div>
-        @endif
         <form method="post" action="{{route('login.submit')}}">
             @csrf
             <div class="mb-3">
@@ -76,6 +77,20 @@
         </form>
         <small class="d-block mt-4">Ask the administrator to provision your staff account.</small>
     </main>
+    @if($errors->any())
+        <div class="login-toast-container" aria-live="assertive" aria-atomic="true">
+            <div class="toast login-toast" role="alert" data-bs-delay="9000">
+                <div class="d-flex align-items-start">
+                    <div class="toast-body"><i class="bi bi-x-circle-fill" style="font-size:23px" aria-hidden="true"></i><span>{{$errors->first()}}</span></div>
+                    <button type="button" class="btn-close me-3" data-bs-dismiss="toast" aria-label="Close"></button>
+                </div>
+            </div>
+        </div>
+    @endif
+    <script src="{{ parse_url(asset('vendor/bootstrap/js/bootstrap.bundle.min.js'), PHP_URL_PATH) }}"></script>
+    @if($errors->any())
+        <script>bootstrap.Toast.getOrCreateInstance(document.querySelector('.login-toast')).show();</script>
+    @endif
     <script src="{{ parse_url(asset('js/animations.js'), PHP_URL_PATH) }}"></script>
 </body>
 </html>

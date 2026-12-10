@@ -24,13 +24,16 @@ class PaymentController extends Controller
             'notes'=>'nullable|string|max:2000',
         ]);
         $table=$type.'_payments'; $party=$type.'_id';
-        $paymentId=DB::transaction(function()use($v,$table,$party,$type,$numbers){
+        $paymentId=DB::transaction(function()use($v,$table,$party,$type,$numbers,$request){
             $target=$type==='customer'?'order_id':'purchase_id';
             $targetId=$v[$target]??null;
             if($targetId){
                 $record=DB::table($type==='customer'?'orders':'purchases')->where('id',$targetId)->lockForUpdate()->first();
                 abort_unless($record && $record->{$type.'_id'}==$v['party_id'],404);
                 if ($type === 'customer' && $record->status === 'Cancelled') {
+                    if (!$request->boolean('_payment_form')) {
+                        abort(422, 'Cancelled orders cannot receive payments.');
+                    }
                     throw \Illuminate\Validation\ValidationException::withMessages(['order_id' => 'Cancelled orders cannot receive payments.']);
                 }
                 abort_if($type==='supplier' && $record->status!=='Open',422,'Closed purchases cannot receive payments.');
@@ -38,6 +41,9 @@ class PaymentController extends Controller
                 $paymentKey=$type.'_payment_id';
                 $allocated=DB::table($allocTable.' as a')->join($table.' as p','p.id','=','a.'.$paymentKey)->where('a.'.$target,$targetId)->whereNull('p.voided_at')->sum('a.amount');
                 if (bccomp((string) $v['amount'], bcsub((string) $record->total, (string) $allocated, 2), 2) > 0) {
+                    if (!$request->boolean('_payment_form')) {
+                        abort(422, 'Payment exceeds the outstanding balance.');
+                    }
                     throw \Illuminate\Validation\ValidationException::withMessages(['amount' => 'Payment exceeds the outstanding balance.']);
                 }
             }
