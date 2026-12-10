@@ -65,7 +65,15 @@ class PurchaseReceiptUploadTest extends TestCase
             ->assertSee('15,000.00')
             ->assertSee('30,000.00')
             ->assertSee('mill-bill-001.jpg')
+            ->assertSee('Download PDF / Print')
             ->assertSee(route('purchases.receipt', $purchase->id));
+
+        $this->get(route('purchases.print', $purchase->id))
+            ->assertOk()
+            ->assertSee('Purchase record')
+            ->assertSee('Kraft Liner Rolls 150 GSM')
+            ->assertSee('Choose “Save as PDF” as the printer.')
+            ->assertSee('15,000.00');
 
         // Receipt view & download endpoints serve stored file to authorized user
         $this->get(route('purchases.receipt', $purchase->id))->assertOk();
@@ -137,6 +145,62 @@ class PurchaseReceiptUploadTest extends TestCase
         $this->assertSame(1, DB::table('supplier_payment_allocations')->where('purchase_id', $target->id)->count());
         $this->assertSame(0, DB::table('supplier_payment_allocations')->where('purchase_id', $other->id)->count());
         $this->assertSame(0, bccomp('375.00', (string) DB::table('supplier_payment_allocations')->where('purchase_id', $target->id)->sum('amount'), 2));
+    }
+
+    public function test_purchase_detail_allows_editing_purchase_fields_and_protects_recorded_payments(): void
+    {
+        $accounts = User::factory()->create(['role' => 'Accounts Staff', 'active' => true]);
+        $this->actingAs($accounts);
+        $supplierId = $this->createSupplier();
+
+        $this->post('/purchases', [
+            'supplier_id' => $supplierId,
+            'purchased_at' => '2026-12-08',
+            'description' => 'Original description',
+            'total' => '1000.00',
+            'initial_payment' => '0',
+            'notes' => 'Original notes',
+        ])->assertRedirect();
+
+        $purchase = Purchase::firstOrFail();
+        $this->get('/?page_name=purchase&id=' . $purchase->id)
+            ->assertOk()
+            ->assertSee('Edit purchase')
+            ->assertSee(route('purchases.update', $purchase->id));
+
+        $this->post(route('purchases.update', $purchase->id), [
+            'supplier_id' => $supplierId,
+            'purchased_at' => '2026-12-09',
+            'description' => 'Updated description',
+            'total' => '1250.00',
+            'notes' => 'Updated notes',
+        ])->assertRedirect('/?page_name=purchase&id=' . $purchase->id);
+
+        $this->assertDatabaseHas('purchases', [
+            'id' => $purchase->id,
+            'purchased_at' => '2026-12-09 00:00:00',
+            'description' => 'Updated description',
+            'total' => '1250.00',
+            'notes' => 'Updated notes',
+        ]);
+
+        $this->post('/supplier-payments', [
+            'supplier_id' => $supplierId,
+            'purchase_id' => $purchase->id,
+            'paid_at' => '2026-12-10 10:30:00',
+            'amount' => '200.00',
+            'method' => 'Cash',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->from('/?page_name=purchase&id=' . $purchase->id)->post(route('purchases.update', $purchase->id), [
+            'supplier_id' => $supplierId,
+            'purchased_at' => '2026-12-09',
+            'description' => 'Updated description',
+            'total' => '150.00',
+            'notes' => 'Updated notes',
+        ])->assertRedirect()->assertSessionHasErrors('total');
+
+        $this->assertDatabaseHas('purchases', ['id' => $purchase->id, 'total' => '1250.00']);
     }
 
     public function test_receipt_validation_and_initial_payment_bounds_are_enforced(): void

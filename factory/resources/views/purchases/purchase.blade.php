@@ -16,6 +16,10 @@
                 <i class="bi bi-download"></i>Download receipt
             </a>
         @endif
+        <a class="btn btn-outline-primary" target="_blank" href="{{ route('purchases.print', $record->id) }}">
+            <i class="bi bi-file-earmark-pdf"></i>Download PDF / Print
+        </a>
+        <span class="small text-secondary align-self-center">Choose “Save as PDF” as the printer.</span>
         @if(!$hasPayments && in_array(auth()->user()->role, ['Administrator / Owner', 'Manager']))
             <form method="post" action="{{ route('purchases.delete', $record->id) }}" onsubmit="return confirm('Delete this purchase record? Any attached receipt will also be removed.')">
                 @csrf
@@ -47,11 +51,16 @@
                     <h2 class="section-title mb-1">Purchase details</h2>
                     <p class="section-sub mb-0">Supplier invoice summary and notes</p>
                 </div>
-                @if($supplier && $record->status === 'Open' && (float) $purchaseBalance > 0)
-                    <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#purchasePaymentModal">
-                        <i class="bi bi-cash-coin"></i>Record payment
+                <div class="d-flex gap-2 flex-wrap justify-content-end">
+                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#purchaseEditModal">
+                        <i class="bi bi-pencil-square"></i>Edit purchase
                     </button>
-                @endif
+                    @if($supplier && $record->status === 'Open' && (float) $purchaseBalance > 0)
+                        <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#purchasePaymentModal">
+                            <i class="bi bi-cash-coin"></i>Record payment
+                        </button>
+                    @endif
+                </div>
             </div>
             <div class="row g-3">
                 <div class="col-md-6">
@@ -160,6 +169,70 @@
     </div>
 </div>
 
+<div class="modal fade" id="purchaseEditModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form method="post" action="{{ route('purchases.update', $record->id) }}" enctype="multipart/form-data">
+                @csrf
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Edit purchase {{ $record->number }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    @if($errors->any())
+                        <div class="alert alert-danger" role="alert">
+                            <ul class="mb-0">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+                        </div>
+                    @endif
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label" for="editPurchaseSupplier">Supplier</label>
+                            <select class="form-select @error('supplier_id') is-invalid @enderror" id="editPurchaseSupplier" name="supplier_id" required>
+                                @foreach($supplierList as $supplierOption)
+                                    <option value="{{ $supplierOption->id }}" @selected(old('supplier_id', $record->supplier_id) == $supplierOption->id)>{{ $supplierOption->code }} · {{ $supplierOption->name }}</option>
+                                @endforeach
+                            </select>
+                            @error('supplier_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            @if($hasPayments)<small class="text-secondary">Supplier cannot be changed once a payment has been recorded.</small>@endif
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="editPurchaseDate">Purchase date</label>
+                            <input class="form-control @error('purchased_at') is-invalid @enderror" id="editPurchaseDate" type="date" name="purchased_at" value="{{ old('purchased_at', $record->purchased_at->format('Y-m-d')) }}" required>
+                            @error('purchased_at')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="editPurchaseDescription">Description</label>
+                            <input class="form-control @error('description') is-invalid @enderror" id="editPurchaseDescription" name="description" maxlength="180" value="{{ old('description', $record->description) }}" required>
+                            @error('description')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="editPurchaseTotal">Total amount (PKR)</label>
+                            <input class="form-control tabular-nums @error('total') is-invalid @enderror" id="editPurchaseTotal" type="number" name="total" min=".01" step=".01" value="{{ old('total', $record->total) }}" required>
+                            @error('total')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            <small class="text-secondary">Cannot be less than payments already recorded ({{ number_format((float) $paid, 2) }} PKR).</small>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="editPurchaseReceipt">Supplier receipt</label>
+                            <input class="form-control @error('receipt') is-invalid @enderror" id="editPurchaseReceipt" type="file" name="receipt" accept="image/jpeg,image/png,image/webp,application/pdf">
+                            @error('receipt')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            <small class="text-secondary">Leave empty to keep the current receipt. Uploading a file replaces it.</small>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="editPurchaseNotes">Notes</label>
+                            <textarea class="form-control @error('notes') is-invalid @enderror" id="editPurchaseNotes" name="notes" rows="3">{{ old('notes', $record->notes) }}</textarea>
+                            @error('notes')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 @if($supplier && $record->status === 'Open' && (float) $purchaseBalance > 0)
     <div class="modal fade" id="purchasePaymentModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog">
@@ -211,4 +284,13 @@
             </div>
         </div>
     </div>
+@endif
+
+@if($errors->any())
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const modal = document.getElementById('purchaseEditModal');
+            if (modal) bootstrap.Modal.getOrCreateInstance(modal).show();
+        });
+    </script>
 @endif

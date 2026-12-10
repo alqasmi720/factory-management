@@ -63,7 +63,9 @@ Route::middleware('auth')->group(function(){
     Route::post('/orders/{id}', [OrderController::class, 'updateOrder'])->middleware('role:Administrator / Owner,Manager,Operational Staff');
     Route::post('/payments/{type}', [PaymentController::class, 'payment'])->middleware('role:Administrator / Owner,Manager,Accounts Staff');
     Route::post('/purchases', [PurchaseController::class, 'savePurchase'])->middleware('role:Administrator / Owner,Manager,Accounts Staff');
+    Route::post('/purchases/{id}/edit', [PurchaseController::class, 'updatePurchase'])->middleware('role:Administrator / Owner,Manager,Accounts Staff')->name('purchases.update');
     Route::get('/purchases/{id}/receipt', [PurchaseController::class, 'receipt'])->middleware('role:Administrator / Owner,Manager,Accounts Staff')->name('purchases.receipt');
+    Route::get('/documents/purchases/{id}/print', [PurchaseController::class, 'printDocument'])->middleware('role:Administrator / Owner,Manager,Accounts Staff')->name('purchases.print');
     Route::delete('/purchases/{id}', [PurchaseController::class, 'deletePurchase'])->middleware('role:Administrator / Owner,Manager')->name('purchases.delete');
     Route::post('/supplier-payments', [PaymentController::class, 'supplierPayment'])->middleware('role:Administrator / Owner,Manager,Accounts Staff');
     Route::post('/payments/{type}/{id}/void',[PaymentController::class,'voidPayment'])->middleware('role:Administrator / Owner,Accounts Staff');

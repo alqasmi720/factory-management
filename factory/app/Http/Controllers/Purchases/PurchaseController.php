@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class PurchaseController extends Controller
 {
@@ -96,6 +97,95 @@ class PurchaseController extends Controller
         return redirect('/?page_name=purchase&id=' . $purchase->id)->with('success', 'Purchase recorded.');
     }
 
+    public function updatePurchase(Request $request, int $id, AuditLogger $audit)
+    {
+        $values = $request->validate([
+            'supplier_id' => 'required|integer|exists:suppliers,id',
+            'purchased_at' => 'required|date',
+            'description' => 'required|string|max:180',
+            'total' => 'required|numeric|min:0.01|max:999999999999.99|decimal:0,2',
+            'notes' => 'nullable|string|max:2000',
+            'receipt' => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:10240',
+        ]);
+
+        $disk = config('filesystems.default', 'local');
+        $storedPath = null;
+        $receiptMeta = [];
+        if ($request->hasFile('receipt')) {
+            $file = $request->file('receipt');
+            $ext = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: 'bin');
+            $storedPath = Storage::disk($disk)->putFileAs('purchase-receipts', $file, (string) Str::uuid() . '.' . $ext);
+            if (!$storedPath) {
+                throw new \RuntimeException('Failed to store uploaded purchase receipt.');
+            }
+            $receiptMeta = [
+                'receipt_path' => $storedPath,
+                'receipt_disk' => $disk,
+                'receipt_original_name' => Str::limit($file->getClientOriginalName(), 250, ''),
+                'receipt_mime_type' => $file->getClientMimeType() ?: $file->getMimeType(),
+                'receipt_size' => $file->getSize(),
+            ];
+        }
+
+        $before = null;
+        $oldReceipt = null;
+        try {
+            $purchase = DB::transaction(function () use ($id, $values, $receiptMeta, &$before, &$oldReceipt) {
+                $purchase = Purchase::query()->lockForUpdate()->findOrFail($id);
+                $before = $purchase->toArray();
+                if ($receiptMeta) {
+                    $oldReceipt = [
+                        'path' => $purchase->receipt_path,
+                        'disk' => $purchase->receipt_disk ?: config('filesystems.default', 'local'),
+                    ];
+                }
+
+                $hasPaymentRecords = DB::table('supplier_payment_allocations')->where('purchase_id', $id)->exists()
+                    || DB::table('supplier_payments')->where('purchase_id', $id)->exists();
+                if ($hasPaymentRecords && (int) $values['supplier_id'] !== (int) $purchase->supplier_id) {
+                    throw ValidationException::withMessages([
+                        'supplier_id' => 'The supplier cannot be changed after a payment has been recorded for this purchase.',
+                    ]);
+                }
+
+                $paid = DB::table('supplier_payment_allocations as a')
+                    ->join('supplier_payments as p', 'p.id', '=', 'a.supplier_payment_id')
+                    ->where('a.purchase_id', $id)
+                    ->whereNull('p.voided_at')
+                    ->sum('a.amount');
+                if (bccomp((string) $values['total'], (string) $paid, 2) < 0) {
+                    throw ValidationException::withMessages([
+                        'total' => 'The total cannot be less than the payments already recorded for this purchase.',
+                    ]);
+                }
+
+                $purchase->update([
+                    'supplier_id' => $values['supplier_id'],
+                    'purchased_at' => $values['purchased_at'],
+                    'description' => $values['description'],
+                    'total' => $values['total'],
+                    'notes' => $values['notes'] ?? null,
+                    ...$receiptMeta,
+                ]);
+
+                return $purchase->fresh();
+            });
+        } catch (\Throwable $exception) {
+            if ($storedPath && Storage::disk($disk)->exists($storedPath)) {
+                Storage::disk($disk)->delete($storedPath);
+            }
+            throw $exception;
+        }
+
+        if ($oldReceipt && $oldReceipt['path']) {
+            Storage::disk($oldReceipt['disk'])->delete($oldReceipt['path']);
+        }
+
+        $audit->record('updated', 'purchase', $purchase->id, $before, $values);
+
+        return redirect('/?page_name=purchase&id=' . $purchase->id)->with('success', 'Purchase updated.');
+    }
+
     public function receipt(Request $request, int $id)
     {
         $purchase = Purchase::findOrFail($id);
@@ -114,6 +204,30 @@ class PurchaseController extends Controller
         return Storage::disk($disk)->response($purchase->receipt_path, $filename, [
             'Content-Type' => $purchase->receipt_mime_type ?: 'application/octet-stream',
             'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    public function printDocument(int $id)
+    {
+        $purchase = Purchase::query()->findOrFail($id);
+        $supplier = DB::table('suppliers')->where('id', $purchase->supplier_id)->first() ?? abort(404);
+        $payments = DB::table('supplier_payment_allocations as a')
+            ->join('supplier_payments as p', 'p.id', '=', 'a.supplier_payment_id')
+            ->where('a.purchase_id', $purchase->id)
+            ->whereNull('p.voided_at')
+            ->select('p.number', 'p.paid_at', 'p.method', 'p.reference', 'a.amount as allocated_amount')
+            ->orderBy('p.paid_at')
+            ->get();
+        $paid = (float) $payments->sum('allocated_amount');
+
+        return view('documents.purchase-print', [
+            'purchase' => $purchase,
+            'supplier' => $supplier,
+            'payments' => $payments,
+            'paid' => $paid,
+            'remaining' => max(0, (float) $purchase->total - $paid),
+            'printedAt' => now(),
+            'autoprint' => true,
         ]);
     }
 
@@ -188,6 +302,11 @@ class PurchaseController extends Controller
 
             $data['record'] = $purchase;
             $data['supplier'] = $supplier;
+            $data['supplierList'] = DB::table('suppliers')
+                ->where('active', 1)
+                ->orWhere('id', $purchase->supplier_id)
+                ->orderBy('name')
+                ->get(['id', 'name', 'code']);
             $data['payments'] = $payments;
             $data['paid'] = $paid;
             $data['hasPayments'] = DB::table('supplier_payment_allocations')->where('purchase_id', $purchase->id)->exists()
