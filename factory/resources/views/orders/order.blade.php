@@ -9,7 +9,8 @@
             <a class="btn btn-outline-primary" href="/?page_name=edit-order&id={{$record->id}}"><i class="bi bi-pencil"></i>Edit order</a>
         @endif
         @if(auth()->user()->role!=="Operational Staff")
-            <a class="btn btn-outline-primary" href="/documents/orders/{{$record->id}}/invoice.pdf"><i class="bi bi-file-earmark-pdf"></i>Download PDF</a>
+            <a class="btn btn-outline-primary" target="_blank" href="{{ route('documents.invoice-pdf', $record->id) }}"><i class="bi bi-file-earmark-pdf"></i> Download PDF / Print</a>
+            <span class="small text-secondary">Choose “Save as PDF” as the printer.</span>
         @endif
         <button type="button" class="btn btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer"></i>Print invoice</button>
     </div>

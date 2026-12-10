@@ -10,16 +10,24 @@ class DocumentController extends Controller
 {
     public function invoice(int $id)
     {
-        $order=DB::table('orders')->join('customers','customers.id','=','orders.customer_id')->select('orders.*','customers.name as customer','customers.business_name','customers.phone','customers.address','customers.code')->where('orders.id',$id)->first() ?? abort(404);
-        $items=DB::table('order_items')->where('order_id',$id)->get();
-        $payments=DB::table('customer_payments')->join('customer_payment_allocations','customer_payment_allocations.customer_payment_id','=','customer_payments.id')->where('customer_payment_allocations.order_id',$id)->whereNull('customer_payments.voided_at')->select('customer_payments.*','customer_payment_allocations.amount as allocated_amount')->orderBy('paid_at')->get();
-        $paid=$payments->sum('allocated_amount');
-        return view('documents.invoice',compact('order','items','payments','paid'));
+        return $this->invoiceView($id, false);
     }
 
     public function invoicePdf(int $id)
     {
-        $view=$this->invoice($id); return Pdf::loadView('documents.invoice',$view->getData())->setPaper('a4')->download('invoice-'.$id.'.pdf');
+        return $this->invoiceView($id, true);
+    }
+
+    private function invoiceView(int $id, bool $autoprint)
+    {
+        $order=DB::table('orders')->join('customers','customers.id','=','orders.customer_id')->select('orders.*','customers.name as customer','customers.business_name','customers.phone','customers.address','customers.code')->where('orders.id',$id)->first() ?? abort(404);
+        $items=DB::table('order_items')->where('order_id',$id)->get();
+        $payments=DB::table('customer_payments')->join('customer_payment_allocations','customer_payment_allocations.customer_payment_id','=','customer_payments.id')->where('customer_payment_allocations.order_id',$id)->whereNull('customer_payments.voided_at')->select('customer_payments.*','customer_payment_allocations.amount as allocated_amount')->orderBy('paid_at')->get();
+        $paid=$payments->sum('allocated_amount');
+        $settings=DB::table('business_settings')->whereIn('key',['factory_address','factory_phone'])->pluck('value','key');
+        $factoryAddress=$settings['factory_address'] ?? null;
+        $factoryPhone=$settings['factory_phone'] ?? null;
+        return view('documents.invoice',compact('order','items','payments','paid','factoryAddress','factoryPhone','autoprint'));
     }
 
     public function customerStatement(int $id, Request $request)

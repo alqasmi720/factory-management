@@ -17,6 +17,7 @@ use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\PayrollController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\Reports\ReportController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/login','auth.login')->middleware('guest')->name('login');
@@ -34,6 +35,8 @@ Route::middleware('auth')->group(function(){
     Route::get('/documents/payroll/{id}/payslip',[PayrollController::class,'viewPayslip'])->middleware('role:Administrator / Owner,Manager,Accounts Staff')->name('documents.payslip');
     Route::get('/documents/payroll/{id}/payslip.pdf',[PayrollController::class,'downloadPayslipPdf'])->middleware('role:Administrator / Owner,Manager,Accounts Staff')->name('documents.payslip-pdf');
     Route::get('/', [WorkspaceController::class, 'index']);
+    Route::get('/reports/print', [ReportController::class, 'print'])->middleware('role:Administrator / Owner,Manager,Accounts Staff')->name('reports.print');
+    Route::get('/reports/excel', [ReportController::class, 'export'])->middleware('role:Administrator / Owner,Manager,Accounts Staff')->name('reports.excel');
     Route::get('/backup/download', [BackupController::class, 'download'])->middleware('role:Administrator / Owner')->name('backup.download');
     Route::get('/backup/files/{filename}', [BackupController::class, 'downloadSaved'])->middleware('role:Administrator / Owner')->name('backup.saved-download');
     Route::post('/backup/restore', [BackupController::class, 'restore'])->middleware('role:Administrator / Owner')->name('backup.restore');

@@ -1,1 +1,29 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{$title}} · {{config('app.name')}}</title><style>body{font:13px/1.5 Arial,sans-serif;color:#1d2b40;margin:0;background:#f3f6fa}.sheet{max-width:900px;margin:28px auto;background:#fff;padding:42px;border:1px solid #e0e6ef}.top{display:flex;justify-content:space-between;border-bottom:2px solid #285fce;padding-bottom:18px;margin-bottom:24px}.brand{font-size:19px;font-weight:bold;color:#2459ba}.muted{color:#718098}.meta{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:20px 0}.meta strong{display:block}table{width:100%;border-collapse:collapse;margin:18px 0}th{text-align:left;font-size:10px;text-transform:uppercase;color:#718098;letter-spacing:.5px}td,th{padding:10px;border-bottom:1px solid #e8edf4}td.num,th.num{text-align:right}.total{margin:16px 0 16px auto;width:290px}.total div{display:flex;justify-content:space-between;padding:5px}.grand{font-weight:bold;font-size:16px;border-top:2px solid #d8e1ee;padding-top:10px!important}.footer{margin-top:34px;padding-top:14px;border-top:1px solid #e7edf5;color:#718098;font-size:11px}.actions{max-width:900px;margin:18px auto;text-align:right}.btn{display:inline-block;padding:9px 14px;border-radius:7px;background:#285fce;color:#fff;text-decoration:none;border:0;cursor:pointer}@media print{body{background:#fff}.sheet{margin:0 auto;border:0;padding:12mm;max-width:none}.actions{display:none}@page{size:A4;margin:10mm}}</style></head><body><div class="actions"><button class="btn" onclick="window.print()">Print / Save as PDF</button></div><main class="sheet">@yield('content')<footer class="footer">{{DB::table('business_settings')->where('key','document_footer')->value('value') ?: 'Generated from recorded factory transactions.'}}</footer></main></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>{{ $title }} · {{ config('app.name') }}</title>
+    <style>
+        @page { size: 105mm 148mm; margin: 0; }
+        * { box-sizing: border-box; }
+        html, body { margin: 0; padding: 0; background: #ffffff; }
+        body { font-family: 'Helvetica', Arial, sans-serif; font-size: 9.5px; color: #2b2d30; }
+        /* Keep the printed invoice just under A5 height to avoid a blank extra page. */
+        .sheet { position: relative; width: 105mm; height: 147mm; overflow: hidden; background: #ffffff; }
+        .document-print-toolbar { padding: 10px 14px; text-align: center; font: 14px Arial, sans-serif; }
+        .document-print-toolbar button { margin-right: 10px; padding: 8px 12px; cursor: pointer; }
+        @media print { .document-print-toolbar { display: none !important; } }
+    </style>
+</head>
+<body>
+    @if(!empty($autoprint))
+        <div class="document-print-toolbar">
+            <button type="button" onclick="window.print()">Print / Save as PDF</button>
+            <span>Choose “Save as PDF” as the printer.</span>
+        </div>
+    @endif
+    <div class="sheet">
+        @yield('content')
+    </div>
+</body>
+</html>
