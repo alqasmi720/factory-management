@@ -8,10 +8,10 @@ Laravel 12 / PHP 8.2 application using Blade, Bootstrap 5, vanilla JavaScript, a
 2. Run `composer install`.
 3. Copy `.env.example` to `.env`, set `APP_KEY` with `php artisan key:generate`, and configure `DB_*` values. `APP_TIMEZONE` defaults to `Asia/Karachi`.
 4. Create the configured database, then run `php artisan migrate --seed`.
-5. Create the first owner interactively: `php artisan factory:create-owner owner@example.com "Factory Owner"`. The command prompts for a password and stores only a hash.
+5. To create the CEO owner account, set `CEO_ADMIN_PASSWORD` in `.env` (minimum 12 characters), then run `php artisan db:seed --class="Database\Seeders\AdminSeeder"`. This seeder creates the account only when the email is unused and never overwrites an existing password. Alternatively, create a different first owner interactively with `php artisan factory:create-owner owner@example.com "Factory Owner"`.
 6. Start the application with `php artisan serve`, then sign in at `/login`.
 
-The seeder creates fictional customer and supplier contacts only. It does not create financial transactions or a default password.
+The default `DatabaseSeeder` creates fictional customer and supplier contacts only. The CEO account seeder is separate and requires a password from the local environment.
 
 ## Tests
 

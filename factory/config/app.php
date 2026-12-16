@@ -53,6 +53,7 @@ return [
     */
 
     'url' => env('APP_URL', 'http://localhost'),
+    'ceo_admin_password' => env('CEO_ADMIN_PASSWORD'),
 
     /*
     |--------------------------------------------------------------------------
