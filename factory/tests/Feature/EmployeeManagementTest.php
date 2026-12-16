@@ -6,6 +6,7 @@ use App\Models\Department;
 use App\Models\Employee;
 use App\Models\EmployeeAttendance;
 use App\Models\Payroll;
+use App\Models\Payslip;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -348,6 +349,86 @@ class EmployeeManagementTest extends TestCase
         $pdfResponse = $this->get('/documents/payroll/' . $payroll->id . '/payslip.pdf');
         $pdfResponse->assertOk()->assertHeader('content-type', 'application/pdf');
         $this->assertStringStartsWith('%PDF', $pdfResponse->getContent());
+    }
+
+    public function test_only_owner_can_override_payroll_attendance_days_and_hours(): void
+    {
+        $employee = Employee::create([
+            'employee_code' => 'EMP-OVERRIDE',
+            'name' => 'Payroll Override Staff',
+            'status' => 'active',
+            'pay_type' => 'monthly',
+            'pay_amount' => '50000.00',
+        ]);
+        $payroll = Payroll::create([
+            'payroll_number' => 'PAY-2026-OVERRIDE',
+            'employee_id' => $employee->id,
+            'period_type' => 'monthly',
+            'period_start' => '2026-12-01',
+            'period_end' => '2026-12-31',
+            'basic_pay' => '50000.00',
+            'bonuses' => '1000.00',
+            'deductions' => '500.00',
+            'net_pay' => '50500.00',
+            'status' => 'Paid',
+            'payment_status' => 'Paid',
+            'payment_method' => 'Cash',
+            'attendance_summary' => [
+                'period_days' => 31,
+                'recorded_days' => 4,
+                'present_days' => 3,
+                'absent_days' => 1,
+                'total_working_hours' => 27.5,
+            ],
+        ]);
+        $payslip = Payslip::create([
+            'payslip_number' => 'PSL-2026-OVERRIDE',
+            'payroll_id' => $payroll->id,
+            'employee_id' => $employee->id,
+            'generated_at' => now(),
+            'summary_data' => ['attendance' => $payroll->attendance_summary],
+        ]);
+
+        $payload = [
+            '_payroll_override_id' => $payroll->id,
+            'present_days' => 20,
+            'absent_days' => 12,
+            'total_working_hours' => '189.50',
+        ];
+        $this->actingAs(User::factory()->create(['role' => 'Manager']))
+            ->post(route('payroll.attendance-override', $payroll->id), $payload)
+            ->assertForbidden();
+
+        $owner = User::factory()->create(['role' => 'Administrator / Owner']);
+        $this->actingAs($owner)
+            ->from('/?page_name=payroll')
+            ->post(route('payroll.attendance-override', $payroll->id), $payload)
+            ->assertSessionHasErrors('present_days');
+
+        $this->assertSame(3, $payroll->fresh()->attendance_summary['present_days']);
+        $this->get('/?page_name=payroll')
+            ->assertOk()
+            ->assertSee('Edit days / hours')
+            ->assertSee('bootstrap.Modal.getOrCreateInstance(modal).show()');
+
+        $payload['present_days'] = 21;
+        $payload['absent_days'] = 10;
+        $this->post(route('payroll.attendance-override', $payroll->id), $payload)
+            ->assertRedirect();
+
+        $payroll->refresh();
+        $this->assertSame(21, $payroll->attendance_summary['present_days']);
+        $this->assertSame(10, $payroll->attendance_summary['absent_days']);
+        $this->assertSame(31, $payroll->attendance_summary['recorded_days']);
+        $this->assertSame('189.50', $payroll->attendance_summary['total_working_hours']);
+        $this->assertSame('50500.00', (string) $payroll->net_pay);
+        $this->assertSame(21, $payslip->fresh()->summary_data['attendance']['present_days']);
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'payroll_attendance_overridden',
+            'record_type' => 'payroll',
+            'record_id' => $payroll->id,
+            'user_id' => $owner->id,
+        ]);
     }
 
     public function test_role_based_security_for_employee_and_payroll_features(): void

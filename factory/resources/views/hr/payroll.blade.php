@@ -151,13 +151,18 @@
                             {{ $pay->paid_at ? $pay->paid_at->format('d M Y') : 'Unpaid' }}
                         </td>
                         <td>
-                            <div class="d-flex gap-1 align-items-center">
+                            <div class="d-flex flex-wrap gap-1 align-items-center">
                                 <a href="/documents/payroll/{{ $pay->id }}/payslip" target="_blank" class="btn btn-sm btn-outline-secondary" title="View Printable Payslip">
                                     <i class="bi bi-printer me-1"></i>Payslip
                                 </a>
                                 <a href="/documents/payroll/{{ $pay->id }}/payslip.pdf" class="btn btn-sm btn-outline-primary" title="Download PDF Payslip">
                                     <i class="bi bi-download"></i>
                                 </a>
+                                @if(auth()->user()->role === 'Administrator / Owner')
+                                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#overrideAttendanceModal_{{ $pay->id }}">
+                                        Edit days / hours
+                                    </button>
+                                @endif
                                 @if($pay->payment_status !== 'Paid' && in_array(auth()->user()->role, ['Administrator / Owner', 'Manager', 'Accounts Staff']))
                                     <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#markPaidModal_{{ $pay->id }}">
                                         Mark Paid
@@ -179,6 +184,7 @@
     <div class="mobile-list d-md-none">
         @forelse($payrolls as $pay)
             <div class="mobile-record-card">
+                @php($summary = $pay->attendance_summary ?? [])
                 <div class="mobile-record-top">
                     <div class="min-w-0">
                         <a href="/?page_name=employee&id={{ $pay->employee_id }}" class="mobile-record-title d-block text-truncate">{{ $pay->employee?->name ?? 'Staff #' . $pay->employee_id }}</a>
@@ -195,10 +201,21 @@
                         <span class="label">Paid Date</span>
                         <strong>{{ $pay->paid_at ? $pay->paid_at->format('d M Y') : 'Unpaid' }}</strong>
                     </div>
+                    <div>
+                        <span class="label">Attendance</span>
+                        <strong>{{ $summary['present_days'] ?? 0 }} present / {{ $summary['absent_days'] ?? 0 }} absent</strong>
+                    </div>
+                    <div>
+                        <span class="label">Work Hours</span>
+                        <strong>{{ number_format((float) ($summary['total_working_hours'] ?? 0), 2) }} hrs</strong>
+                    </div>
                 </div>
                 <div class="mobile-record-actions">
                     <a href="/documents/payroll/{{ $pay->id }}/payslip" target="_blank" class="btn btn-sm btn-outline-secondary">Payslip</a>
                     <a href="/documents/payroll/{{ $pay->id }}/payslip.pdf" class="btn btn-sm btn-outline-primary">PDF</a>
+                    @if(auth()->user()->role === 'Administrator / Owner')
+                        <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#overrideAttendanceModal_{{ $pay->id }}">Edit days / hours</button>
+                    @endif
                     @if($pay->payment_status !== 'Paid' && in_array(auth()->user()->role, ['Administrator / Owner', 'Manager', 'Accounts Staff']))
                         <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#markPaidModal_{{ $pay->id }}">Mark Paid</button>
                     @endif
@@ -210,6 +227,54 @@
     </div>
     <x-soft.pagination :paginator="$payrolls" />
 </div>
+
+{{-- Owner-only overrides for the attendance summary saved with each payroll record --}}
+@if(auth()->user()->role === 'Administrator / Owner')
+    @foreach($payrolls as $pay)
+        @php($summary = $pay->attendance_summary ?? [])
+        @php($periodDays = (int) $pay->period_start->diffInDays($pay->period_end) + 1)
+        @php($overrideAttempt = old('_payroll_override_id') == $pay->id)
+        <div class="modal fade" id="overrideAttendanceModal_{{ $pay->id }}" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+                <form method="post" action="{{ route('payroll.attendance-override', $pay->id) }}" class="modal-content">
+                    @csrf
+                    <input type="hidden" name="_payroll_override_id" value="{{ $pay->id }}">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Edit payroll days / hours</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        @if($overrideAttempt && $errors->any())
+                            <div class="alert alert-danger" role="alert">
+                                <ul class="mb-0">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+                            </div>
+                        @endif
+                        <p class="text-secondary">Payroll {{ $pay->payroll_number }} · {{ $pay->employee?->name }} · {{ $periodDays }} days in period</p>
+                        <div class="notice mb-3">This changes the attendance summary on this payroll and its payslip. It does not change the attendance register or the payment amount.</div>
+                        <div class="row g-3">
+                            <div class="col-6">
+                                <label class="form-label" for="overridePresentDays_{{ $pay->id }}">Present days</label>
+                                <input class="form-control" id="overridePresentDays_{{ $pay->id }}" type="number" name="present_days" min="0" max="{{ $periodDays }}" step="1" value="{{ $overrideAttempt ? old('present_days', $summary['present_days'] ?? 0) : ($summary['present_days'] ?? 0) }}" required>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label" for="overrideAbsentDays_{{ $pay->id }}">Absent days</label>
+                                <input class="form-control" id="overrideAbsentDays_{{ $pay->id }}" type="number" name="absent_days" min="0" max="{{ $periodDays }}" step="1" value="{{ $overrideAttempt ? old('absent_days', $summary['absent_days'] ?? 0) : ($summary['absent_days'] ?? 0) }}" required>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" for="overrideWorkingHours_{{ $pay->id }}">Total working hours</label>
+                                <input class="form-control" id="overrideWorkingHours_{{ $pay->id }}" type="number" name="total_working_hours" min="0" max="{{ $periodDays * 24 }}" step="0.01" value="{{ $overrideAttempt ? old('total_working_hours', $summary['total_working_hours'] ?? 0) : ($summary['total_working_hours'] ?? 0) }}" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save override</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endforeach
+@endif
 
 {{-- Mark Paid Modals (rendered outside .card / .table-wrap stacking & overflow contexts) --}}
 @foreach($payrolls as $pay)
@@ -309,7 +374,7 @@
 
                 <div class="notice mt-3">
                     <i class="bi bi-info-circle me-1"></i>
-                    <strong>Important Factory Rule:</strong> Base pay rates are snapshotted onto each generated record. Future salary changes will never affect historical payroll. Attendance days and working hours are automatically compiled from the shift register.
+                    <strong>Important Factory Rule:</strong> Base pay rates are snapshotted onto each generated record. Future salary changes will never affect historical payroll. Attendance days and working hours are compiled from the shift register, and an Administrator / Owner can correct the saved summary.
                 </div>
             </div>
             <div class="modal-footer bg-light">
@@ -341,3 +406,11 @@ function adjustDates(type) {
     }
 }
 </script>
+@if(old('_payroll_override_id') && $errors->any())
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const modal = document.getElementById(@json('overrideAttendanceModal_' . old('_payroll_override_id')));
+            if (modal) bootstrap.Modal.getOrCreateInstance(modal).show();
+        });
+    </script>
+@endif

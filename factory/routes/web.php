@@ -46,6 +46,7 @@ Route::middleware('auth')->group(function(){
     Route::post('/employees/{id}/attendance', [AttendanceController::class, 'mark'])->middleware('role:Administrator / Owner,Manager,Operational Staff')->name('attendance.mark');
     Route::post('/attendance/bulk', [AttendanceController::class, 'markBulk'])->middleware('role:Administrator / Owner,Manager,Operational Staff')->name('attendance.bulk');
     Route::post('/payroll/generate', [PayrollController::class, 'generate'])->middleware('role:Administrator / Owner,Manager,Accounts Staff')->name('payroll.generate');
+    Route::post('/payroll/{id}/attendance-override', [PayrollController::class, 'overrideAttendance'])->middleware('role:Administrator / Owner')->name('payroll.attendance-override');
     Route::post('/payroll/{id}/paid', [PayrollController::class, 'markPaid'])->middleware('role:Administrator / Owner,Manager,Accounts Staff')->name('payroll.paid');
     Route::post('/departments', [DepartmentController::class, 'save'])->middleware('role:Administrator / Owner,Manager')->name('departments.save');
     Route::post('/departments/{id}/delete', [DepartmentController::class, 'delete'])->middleware('role:Administrator / Owner,Manager')->name('departments.delete');

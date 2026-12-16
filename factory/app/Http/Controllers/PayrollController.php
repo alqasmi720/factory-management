@@ -155,6 +155,53 @@ class PayrollController extends Controller
         return redirect('/?page_name=payroll')->with('success', $message);
     }
 
+    public function overrideAttendance(Request $request, int $id, AuditLogger $audit)
+    {
+        $payroll = Payroll::findOrFail($id);
+        $periodDays = (int) $payroll->period_start->diffInDays($payroll->period_end) + 1;
+        $validated = $request->validate([
+            '_payroll_override_id' => 'required|integer|in:'.$id,
+            'present_days' => "required|integer|min:0|max:{$periodDays}",
+            'absent_days' => "required|integer|min:0|max:{$periodDays}",
+            'total_working_hours' => ['required', 'numeric', 'min:0', 'max:'.($periodDays * 24), 'decimal:0,2'],
+        ]);
+
+        if ((int) $validated['present_days'] + (int) $validated['absent_days'] > $periodDays) {
+            return back()
+                ->withErrors(['present_days' => "Present and absent days cannot exceed {$periodDays} days in this pay period."])
+                ->withInput();
+        }
+
+        $attendanceSummary = DB::transaction(function () use ($id, $periodDays, $validated) {
+            $payroll = Payroll::whereKey($id)->lockForUpdate()->firstOrFail();
+            $before = $payroll->attendance_summary ?? [];
+            $after = array_merge($before, [
+                'period_days' => $periodDays,
+                'recorded_days' => (int) $validated['present_days'] + (int) $validated['absent_days'],
+                'present_days' => (int) $validated['present_days'],
+                'absent_days' => (int) $validated['absent_days'],
+                'total_working_hours' => number_format((float) $validated['total_working_hours'], 2, '.', ''),
+            ]);
+
+            $payroll->attendance_summary = $after;
+            $payroll->save();
+
+            $payslip = Payslip::where('payroll_id', $payroll->id)->lockForUpdate()->first();
+            if ($payslip) {
+                $summaryData = $payslip->summary_data ?? [];
+                $summaryData['attendance'] = $after;
+                $payslip->summary_data = $summaryData;
+                $payslip->save();
+            }
+
+            return ['before' => $before, 'after' => $after];
+        });
+
+        $audit->record('payroll_attendance_overridden', 'payroll', $id, $attendanceSummary['before'], $attendanceSummary['after']);
+
+        return back()->with('success', "Attendance summary updated for payroll {$payroll->payroll_number}.");
+    }
+
     public function markPaid(Request $request, int $id, AuditLogger $audit)
     {
         $validated = $request->validate([
