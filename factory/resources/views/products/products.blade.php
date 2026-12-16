@@ -30,6 +30,7 @@
 <div class="card">
     <form class="filters row g-3 align-items-end" method="get" action="/">
         <input type="hidden" name="page_name" value="products">
+        @if(request('per_page'))<input type="hidden" name="per_page" value="{{ request('per_page') }}">@endif
         <div class="col-lg-3">
             <label class="form-label">Search</label>
             <input class="form-control" name="search" value="{{ request('search') }}" placeholder="Code, name, type, paper...">
@@ -77,7 +78,7 @@
         </div>
     </form>
 
-    <div class="table-wrap">
+    <div class="table-wrap d-none d-md-block">
         <table class="table">
             <thead>
                 <tr>
@@ -133,7 +134,46 @@
             </tbody>
         </table>
     </div>
-    <div class="p-3">{{ $products->links() }}</div>
+
+    <div class="mobile-list d-md-none">
+        @forelse($products as $p)
+            <div class="mobile-record-card">
+                <div class="mobile-record-top">
+                    <div class="min-w-0">
+                        <a class="mobile-record-title d-block text-truncate" href="/?page_name=product&id={{ $p->id }}">{{ $p->name }}</a>
+                        <div class="mobile-record-sub"><span class="pill">{{ $p->product_code }}</span></div>
+                    </div>
+                    <span class="status {{ $p->active ? 'Delivered' : 'Cancelled' }}">{{ $p->active ? 'Active' : 'Inactive' }}</span>
+                </div>
+                <div class="mobile-record-grid">
+                    <div>
+                        <span class="label">Type</span>
+                        <strong>{{ $p->productType?->name ?? $p->product_type }}</strong>
+                    </div>
+                    <div>
+                        <span class="label">Paper</span>
+                        <strong>{{ collect([$p->paper_grade, $p->paper_type])->filter()->implode(' · ') ?: '—' }}</strong>
+                    </div>
+                </div>
+                <div class="mobile-record-actions">
+                    <a class="btn btn-sm btn-light" href="/?page_name=product&id={{ $p->id }}">View</a>
+                    @if(in_array(auth()->user()->role, ['Administrator / Owner', 'Manager']))
+                        <a class="btn btn-sm btn-outline-primary" href="/?page_name=edit-product&id={{ $p->id }}">Edit</a>
+                        <form method="post" action="/products/{{ $p->id }}/toggle-status" class="d-flex flex-grow-1">
+                            @csrf
+                            <button type="submit" class="btn btn-sm w-100 {{ $p->active ? 'btn-outline-secondary' : 'btn-outline-success' }}">
+                                {{ $p->active ? 'Deactivate' : 'Activate' }}
+                            </button>
+                        </form>
+                    @endif
+                </div>
+            </div>
+        @empty
+            <x-soft.empty icon="bi-box-seam" title="No products found" message="Add your first product to get started." />
+        @endforelse
+    </div>
+
+    <x-soft.pagination :paginator="$products" />
 </div>
 
 @if(in_array(auth()->user()->role, ['Administrator / Owner', 'Manager']))

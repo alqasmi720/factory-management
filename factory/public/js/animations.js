@@ -2,7 +2,7 @@
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const content = document.querySelector('.content');
 
-    document.querySelectorAll('.content .card, .content .panel-card, .content .dashboard-kpi, .login')
+    document.querySelectorAll('.content a.soft-kpi, .content a.dashboard-kpi, .content .employee-card, .login')
         .forEach((element) => element.classList.add('card-lift'));
 
     document.querySelectorAll('.content .dropdown').forEach((dropdown) => {

@@ -527,4 +527,52 @@ class EmployeeManagementTest extends TestCase
 
         $this->assertSame('8.5', DB::table('business_settings')->where('key', 'standard_working_hours')->value('value'));
     }
+
+    public function test_hr_modals_are_rendered_outside_tables_and_portaled_to_body(): void
+    {
+        $owner = User::factory()->create(['role' => 'Administrator / Owner']);
+        $this->actingAs($owner);
+
+        $emp = Employee::create([
+            'employee_code' => 'EMP-0999',
+            'name' => 'Modal Test Worker',
+            'status' => 'active',
+            'pay_type' => 'monthly',
+            'pay_amount' => '30000.00',
+        ]);
+
+        $payroll = Payroll::create([
+            'payroll_number' => 'PAY-2026-999',
+            'employee_id' => $emp->id,
+            'period_type' => 'monthly',
+            'period_start' => now()->startOfMonth()->toDateString(),
+            'period_end' => now()->endOfMonth()->toDateString(),
+            'base_salary' => '30000.00',
+            'basic_pay' => '30000.00',
+            'bonuses' => '0.00',
+            'deductions' => '0.00',
+            'net_pay' => '30000.00',
+            'payment_status' => 'Unpaid',
+        ]);
+
+        foreach (['employees', 'attendance', 'departments'] as $page) {
+            $this->get('/?page_name=' . $page)
+                ->assertOk()
+                ->assertSee('document.body.appendChild(modal)', false);
+        }
+
+        $payrollHtml = $this->get('/?page_name=payroll')->assertOk()->getContent();
+        $this->assertStringContainsString('id="markPaidModal_' . $payroll->id . '"', $payrollHtml);
+        $this->assertGreaterThan(
+            strrpos($payrollHtml, '</table>'),
+            strpos($payrollHtml, 'id="markPaidModal_' . $payroll->id . '"')
+        );
+
+        $empHtml = $this->get('/?page_name=employee&id=' . $emp->id . '&tab=payroll')->assertOk()->getContent();
+        $this->assertStringContainsString('id="markPaidModal_' . $payroll->id . '"', $empHtml);
+        $this->assertGreaterThan(
+            strrpos($empHtml, '</table>'),
+            strpos($empHtml, 'id="markPaidModal_' . $payroll->id . '"')
+        );
+    }
 }

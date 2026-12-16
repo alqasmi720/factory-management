@@ -218,7 +218,7 @@ class EmployeeController extends Controller
                 ->when($statusFilter !== 'all', fn($q) => $q->where('status', $statusFilter))
                 ->orderBy('name');
 
-            $data['employees'] = $empQuery->paginate(12)->withQueryString();
+            $data['employees'] = $empQuery->paginate(\App\Support\Pagination::perPage($request))->withQueryString();
             $data['departments'] = \App\Models\Department::orderBy('name')->get();
             $data['attendance'] = \App\Models\EmployeeAttendance::whereDate('work_date', today())->get()->keyBy('employee_id');
 

@@ -34,7 +34,7 @@ class ExpenseController extends Controller
             $data['weeklyExpenseTotal']=DB::table('expenses')->whereNull('voided_at')->whereDate('spent_at','>=',now()->startOfWeek()->toDateString())->whereDate('spent_at','<=',now()->endOfWeek()->toDateString())->when($categoryFilter,fn($q,$c)=>$q->where('category',$c))->sum('amount');
             $data['monthlyExpenseTotal']=DB::table('expenses')->whereNull('voided_at')->whereDate('spent_at','>=',now()->startOfMonth()->toDateString())->whereDate('spent_at','<=',now()->endOfMonth()->toDateString())->when($categoryFilter,fn($q,$c)=>$q->where('category',$c))->sum('amount');
             $expenseQuery=DB::table('expenses')->whereNull('voided_at')->whereDate('spent_at','>=',$start)->whereDate('spent_at','<=',$end)->when($request->category,fn($q,$category)=>$q->where('category',$category));
-            $data['expenses']=$expenseQuery->orderByDesc('spent_at')->paginate(20)->withQueryString();
+            $data['expenses']=$expenseQuery->orderByDesc('spent_at')->paginate(\App\Support\Pagination::perPage($request))->withQueryString();
             $data['expenseTotal']=(clone $expenseQuery)->sum('amount');
             $data['expenseCategories']=DB::table('expenses')->whereNull('voided_at')->select('category')->distinct()->orderBy('category')->pluck('category');
                 }

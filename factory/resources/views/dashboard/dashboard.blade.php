@@ -174,7 +174,7 @@
         <div><h3>Recent orders</h3><p>Latest customer work orders recorded</p></div>
         <a class="btn btn-outline-secondary btn-sm" href="/?page_name=orders">View all</a>
     </div>
-    <div class="table-wrap">
+    <div class="table-wrap d-none d-md-block">
         <table class="table">
             <thead><tr><th>Order</th><th>Customer</th><th>Date</th><th>Total</th><th>Status</th></tr></thead>
             <tbody>
@@ -191,5 +191,24 @@
                 @endforelse
             </tbody>
         </table>
+    </div>
+    <div class="mobile-list d-md-none">
+        @forelse($recentOrders as $row)
+            <div class="mobile-record-card">
+                <div class="mobile-record-top">
+                    <div class="min-w-0">
+                        <a class="mobile-record-title d-block" href="/?page_name=order&id={{$row->id}}">{{$row->number}}</a>
+                        <div class="mobile-record-sub text-truncate">{{$row->customer}} · {{\Carbon\Carbon::parse($row->ordered_at)->format('d M Y')}}</div>
+                    </div>
+                    <span class="status {{Str::slug($row->status)}}">{{$row->status}}</span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                    <span class="small text-secondary">Total</span>
+                    <strong class="tabular-nums">PKR {{number_format($row->total,2)}}</strong>
+                </div>
+            </div>
+        @empty
+            <x-soft.empty icon="bi-inbox" title="No orders yet" message="Start with a new customer order." />
+        @endforelse
     </div>
 </section>

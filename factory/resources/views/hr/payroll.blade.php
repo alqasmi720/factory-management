@@ -32,6 +32,7 @@
 <div class="card mb-4">
     <form method="get" action="/" class="filters d-flex flex-wrap align-items-end gap-2">
         <input type="hidden" name="page_name" value="payroll">
+        @if(request('per_page'))<input type="hidden" name="per_page" value="{{ request('per_page') }}">@endif
 
         <div style="min-width: 140px;">
             <label class="form-label mb-1">Pay Frequency</label>
@@ -88,7 +89,7 @@
             <p class="section-sub">Generated payroll registers, attendance summaries, and individual payslips.</p>
         </div>
     </div>
-    <div class="table-wrap">
+    <div class="table-wrap d-none d-md-block">
         <table class="table">
             <thead>
                 <tr>
@@ -169,44 +170,6 @@
                                     <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#markPaidModal_{{ $pay->id }}">
                                         Mark Paid
                                     </button>
-
-                                    {{-- Mark Paid Modal --}}
-                                    <div class="modal fade" id="markPaidModal_{{ $pay->id }}" tabindex="-1" aria-hidden="true">
-                                        <div class="modal-dialog">
-                                            <form method="post" action="/payroll/{{ $pay->id }}/paid" class="modal-content">
-                                                @csrf
-                                                <div class="modal-header">
-                                                    <h5 class="modal-title">Record Salary Payment</h5>
-                                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                                </div>
-                                                <div class="modal-body">
-                                                    <p class="mb-3">
-                                                        Marking payroll <strong>{{ $pay->payroll_number }}</strong> (Amount: <strong>PKR {{ number_format($pay->net_pay, 2) }}</strong>) as Paid for <strong>{{ $pay->employee?->name }}</strong>.
-                                                    </p>
-                                                    <div class="mb-3">
-                                                        <label class="form-label">Payment Date *</label>
-                                                        <input type="date" name="paid_at" value="{{ today()->toDateString() }}" class="form-control" required>
-                                                    </div>
-                                                    <div class="mb-3">
-                                                        <label class="form-label">Payment Method *</label>
-                                                        <select name="payment_method" class="form-select" required>
-                                                            <option value="Cash">Cash</option>
-                                                            <option value="Bank Transfer">Bank Transfer</option>
-                                                            <option value="Cheque">Cheque</option>
-                                                        </select>
-                                                    </div>
-                                                    <div class="mb-3">
-                                                        <label class="form-label">Notes</label>
-                                                        <input type="text" name="notes" class="form-control" placeholder="Optional transaction note">
-                                                    </div>
-                                                </div>
-                                                <div class="modal-footer">
-                                                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                                                    <button type="submit" class="btn btn-success">Confirm Payment</button>
-                                                </div>
-                                            </form>
-                                        </div>
-                                    </div>
                                 @endif
                             </div>
                         </td>
@@ -221,10 +184,82 @@
             </tbody>
         </table>
     </div>
-    <div class="p-3">
-        {{ $payrolls->links() }}
+    <div class="mobile-list d-md-none">
+        @forelse($payrolls as $pay)
+            <div class="mobile-record-card">
+                <div class="mobile-record-top">
+                    <div class="min-w-0">
+                        <a href="/?page_name=employee&id={{ $pay->employee_id }}" class="mobile-record-title d-block text-truncate">{{ $pay->employee?->name ?? 'Staff #' . $pay->employee_id }}</a>
+                        <div class="mobile-record-sub font-monospace">{{ $pay->payroll_number }} · {{ $pay->period_start->format('d M') }}–{{ $pay->period_end->format('d M Y') }}</div>
+                    </div>
+                    <span class="status {{ $pay->payment_status === 'Paid' ? 'Delivered' : 'Pending' }}">{{ $pay->payment_status }}</span>
+                </div>
+                <div class="mobile-record-grid">
+                    <div>
+                        <span class="label">Net Pay</span>
+                        <strong class="tabular-nums">PKR {{ number_format($pay->net_pay, 2) }}</strong>
+                    </div>
+                    <div>
+                        <span class="label">Paid Date</span>
+                        <strong>{{ $pay->paid_at ? $pay->paid_at->format('d M Y') : 'Unpaid' }}</strong>
+                    </div>
+                </div>
+                <div class="mobile-record-actions">
+                    <a href="/documents/payroll/{{ $pay->id }}/payslip" target="_blank" class="btn btn-sm btn-outline-secondary">Payslip</a>
+                    <a href="/documents/payroll/{{ $pay->id }}/payslip.pdf" class="btn btn-sm btn-outline-primary">PDF</a>
+                    @if($pay->payment_status !== 'Paid' && in_array(auth()->user()->role, ['Administrator / Owner', 'Manager', 'Accounts Staff']))
+                        <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#markPaidModal_{{ $pay->id }}">Mark Paid</button>
+                    @endif
+                </div>
+            </div>
+        @empty
+            <x-soft.empty icon="bi-cash-stack" title="No payroll records found" message="Click &quot;Generate Payroll&quot; to calculate period earnings." />
+        @endforelse
     </div>
+    <x-soft.pagination :paginator="$payrolls" />
 </div>
+
+{{-- Mark Paid Modals (rendered outside .card / .table-wrap stacking & overflow contexts) --}}
+@foreach($payrolls as $pay)
+    @if($pay->payment_status !== 'Paid' && in_array(auth()->user()->role, ['Administrator / Owner', 'Manager', 'Accounts Staff']))
+        <div class="modal fade" id="markPaidModal_{{ $pay->id }}" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+                <form method="post" action="/payroll/{{ $pay->id }}/paid" class="modal-content">
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title">Record Salary Payment</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="mb-3">
+                            Marking payroll <strong>{{ $pay->payroll_number }}</strong> (Amount: <strong>PKR {{ number_format($pay->net_pay, 2) }}</strong>) as Paid for <strong>{{ $pay->employee?->name }}</strong>.
+                        </p>
+                        <div class="mb-3">
+                            <label class="form-label">Payment Date *</label>
+                            <input type="date" name="paid_at" value="{{ today()->toDateString() }}" class="form-control" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Payment Method *</label>
+                            <select name="payment_method" class="form-select" required>
+                                <option value="Cash">Cash</option>
+                                <option value="Bank Transfer">Bank Transfer</option>
+                                <option value="Cheque">Cheque</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Notes</label>
+                            <input type="text" name="notes" class="form-control" placeholder="Optional transaction note">
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-success">Confirm Payment</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
+@endforeach
 
 {{-- Generate Payroll Modal --}}
 <div class="modal fade" id="generatePayrollModal" tabindex="-1" aria-labelledby="generateModalTitle" aria-hidden="true">

@@ -110,7 +110,7 @@
                 <p class="section-sub">Quick action buttons allow instant check-in, check-out, or status updates without opening individual cards.</p>
             </div>
         </div>
-        <div class="table-wrap">
+        <div class="table-wrap d-none d-md-block">
             <table class="table">
                 <thead>
                     <tr>
@@ -173,7 +173,6 @@
                             <td>
                                 <div class="d-flex flex-wrap gap-1 align-items-center">
                                     @if($attendanceMethod === 'check_in_out')
-                                        {{-- Mode B: Check In / Check Out --}}
                                         @if(!$att || !$att->checked_in_at)
                                             <form method="post" action="/employees/{{ $emp->id }}/attendance">
                                                 @csrf
@@ -203,7 +202,6 @@
                                             </button>
                                         </form>
 
-                                        {{-- Custom time edit button --}}
                                         <button type="button" class="btn btn-sm btn-light border text-secondary" title="Edit Times"
                                             data-time="{{ json_encode([
                                                 'empId' => $emp->id,
@@ -218,7 +216,6 @@
                                             <i class="bi bi-clock-history"></i>
                                         </button>
                                     @else
-                                        {{-- Mode A: Present / Absent --}}
                                         <form method="post" action="/employees/{{ $emp->id }}/attendance">
                                             @csrf
                                             <input type="hidden" name="work_date" value="{{ $selectedDate }}">
@@ -259,6 +256,91 @@
                     @endforelse
                 </tbody>
             </table>
+        </div>
+        <div class="mobile-list d-md-none">
+            @forelse($dailyEmployees as $emp)
+                @php($att = $dateAttendances->get($emp->id))
+                <div class="mobile-record-card">
+                    <div class="mobile-record-top">
+                        <div class="min-w-0">
+                            <a href="/?page_name=employee&id={{ $emp->id }}" class="mobile-record-title d-block text-truncate">{{ $emp->name }}</a>
+                            <div class="mobile-record-sub text-truncate">{{ $emp->employee_code ?: ('EMP-' . $emp->id) }} · {{ $emp->department?->name ?: 'General' }}</div>
+                        </div>
+                        @if(!$att)
+                            <span class="badge bg-light text-secondary border">Not Marked</span>
+                        @elseif($att->status === 'Absent')
+                            <span class="status Cancelled">Absent</span>
+                        @elseif($att->checked_in_at && !$att->checked_out_at)
+                            <span class="status In-Production">Checked In</span>
+                        @else
+                            <span class="status Delivered">Present</span>
+                        @endif
+                    </div>
+                    <div class="mobile-record-grid">
+                        <div>
+                            <span class="label">In / Out</span>
+                            <strong class="tabular-nums">{{ $att?->checked_in_at ? \Carbon\Carbon::parse($att->checked_in_at)->format('h:i A') : '—' }} / {{ $att?->checked_out_at ? \Carbon\Carbon::parse($att->checked_out_at)->format('h:i A') : '—' }}</strong>
+                        </div>
+                        <div>
+                            <span class="label">Hours</span>
+                            <strong class="tabular-nums">{{ ($att && $att->working_hours > 0) ? $att->formatted_working_hours : '—' }}</strong>
+                        </div>
+                    </div>
+                    <div class="mobile-record-actions">
+                        @if($attendanceMethod === 'check_in_out')
+                            @if(!$att || !$att->checked_in_at)
+                                <form method="post" action="/employees/{{ $emp->id }}/attendance" class="d-flex flex-grow-1">
+                                    @csrf
+                                    <input type="hidden" name="work_date" value="{{ $selectedDate }}">
+                                    <input type="hidden" name="action" value="check_in">
+                                    <button type="submit" class="btn btn-sm btn-outline-primary w-100">Check In</button>
+                                </form>
+                            @elseif($att->checked_in_at && !$att->checked_out_at)
+                                <form method="post" action="/employees/{{ $emp->id }}/attendance" class="d-flex flex-grow-1">
+                                    @csrf
+                                    <input type="hidden" name="work_date" value="{{ $selectedDate }}">
+                                    <input type="hidden" name="action" value="check_out">
+                                    <button type="submit" class="btn btn-sm btn-outline-success w-100">Check Out</button>
+                                </form>
+                            @endif
+                            <form method="post" action="/employees/{{ $emp->id }}/attendance" class="d-flex flex-grow-1">
+                                @csrf
+                                <input type="hidden" name="work_date" value="{{ $selectedDate }}">
+                                <input type="hidden" name="action" value="absent">
+                                <button type="submit" class="btn btn-sm w-100 {{ $att?->status === 'Absent' ? 'btn-danger' : 'btn-outline-secondary' }}">Absent</button>
+                            </form>
+                            <button type="button" class="btn btn-sm btn-light border text-secondary"
+                                data-time="{{ json_encode([
+                                    'empId' => $emp->id,
+                                    'name' => $emp->name,
+                                    'date' => $selectedDate,
+                                    'status' => $att?->status ?? 'Present',
+                                    'checkIn' => $att?->checked_in_at ? \Carbon\Carbon::parse($att->checked_in_at)->format('H:i') : '',
+                                    'checkOut' => $att?->checked_out_at ? \Carbon\Carbon::parse($att->checked_out_at)->format('H:i') : '',
+                                    'notes' => $att?->notes ?? '',
+                                ]) }}"
+                                onclick="openTimeModal(JSON.parse(this.dataset.time))">
+                                <i class="bi bi-clock-history"></i> Times
+                            </button>
+                        @else
+                            <form method="post" action="/employees/{{ $emp->id }}/attendance" class="d-flex flex-grow-1">
+                                @csrf
+                                <input type="hidden" name="work_date" value="{{ $selectedDate }}">
+                                <input type="hidden" name="action" value="present">
+                                <button type="submit" class="btn btn-sm w-100 {{ $att?->status === 'Present' ? 'btn-success' : 'btn-outline-success' }}">Present</button>
+                            </form>
+                            <form method="post" action="/employees/{{ $emp->id }}/attendance" class="d-flex flex-grow-1">
+                                @csrf
+                                <input type="hidden" name="work_date" value="{{ $selectedDate }}">
+                                <input type="hidden" name="action" value="absent">
+                                <button type="submit" class="btn btn-sm w-100 {{ $att?->status === 'Absent' ? 'btn-danger' : 'btn-outline-secondary' }}">Absent</button>
+                            </form>
+                        @endif
+                    </div>
+                </div>
+            @empty
+                <x-soft.empty icon="bi-people" title="No active employees found" message="No active employees match your selected department or search." />
+            @endforelse
         </div>
     </div>
 
@@ -375,7 +457,7 @@
                 <p class="section-sub">Preserved attendance records for all active and archived factory personnel.</p>
             </div>
         </div>
-        <div class="table-wrap">
+        <div class="table-wrap d-none d-md-block">
             <table class="table">
                 <thead>
                     <tr>
@@ -430,8 +512,31 @@
                 </tbody>
             </table>
         </div>
-        <div class="p-3">
-            {{ $historyRecords->links() }}
+        <div class="mobile-list d-md-none">
+            @forelse($historyRecords as $hist)
+                <div class="mobile-record-card">
+                    <div class="mobile-record-top">
+                        <div class="min-w-0">
+                            <a href="/?page_name=employee&id={{ $hist->employee_id }}" class="mobile-record-title d-block text-truncate">{{ $hist->employee?->name ?? 'Former Employee #' . $hist->employee_id }}</a>
+                            <div class="mobile-record-sub">{{ $hist->work_date->format('d M Y') }} · {{ $hist->employee?->department?->name ?: 'General' }}</div>
+                        </div>
+                        <span class="status {{ $hist->status === 'Present' ? 'Delivered' : 'Cancelled' }}">{{ $hist->status }}</span>
+                    </div>
+                    <div class="mobile-record-grid">
+                        <div>
+                            <span class="label">In / Out</span>
+                            <strong class="tabular-nums">{{ $hist->checked_in_at ? \Carbon\Carbon::parse($hist->checked_in_at)->format('h:i A') : '—' }} / {{ $hist->checked_out_at ? \Carbon\Carbon::parse($hist->checked_out_at)->format('h:i A') : '—' }}</strong>
+                        </div>
+                        <div>
+                            <span class="label">Working Hours</span>
+                            <strong class="tabular-nums">{{ $hist->working_hours > 0 ? $hist->formatted_working_hours : '—' }}</strong>
+                        </div>
+                    </div>
+                </div>
+            @empty
+                <x-soft.empty icon="bi-clock-history" title="No attendance logs" message="No attendance logs match the filter criteria." />
+            @endforelse
         </div>
+        <x-soft.pagination :paginator="$historyRecords" />
     </div>
 @endif

@@ -420,44 +420,6 @@
                                         <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#markPaidModal_{{ $pay->id }}">
                                             Mark Paid
                                         </button>
-
-                                        {{-- Mark Paid Modal --}}
-                                        <div class="modal fade" id="markPaidModal_{{ $pay->id }}" tabindex="-1" aria-hidden="true">
-                                            <div class="modal-dialog">
-                                                <form method="post" action="/payroll/{{ $pay->id }}/paid" class="modal-content">
-                                                    @csrf
-                                                    <div class="modal-header">
-                                                        <h5 class="modal-title">Record Salary Payment</h5>
-                                                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                                    </div>
-                                                    <div class="modal-body">
-                                                        <p class="mb-3">
-                                                            Marking salary of <strong>PKR {{ number_format($pay->net_pay, 2) }}</strong> as paid for <strong>{{ $employee->name }}</strong>.
-                                                        </p>
-                                                        <div class="mb-3">
-                                                            <label class="form-label">Payment Date *</label>
-                                                            <input type="date" name="paid_at" value="{{ today()->toDateString() }}" class="form-control" required>
-                                                        </div>
-                                                        <div class="mb-3">
-                                                            <label class="form-label">Payment Method *</label>
-                                                            <select name="payment_method" class="form-select" required>
-                                                                <option value="Cash">Cash</option>
-                                                                <option value="Bank Transfer">Bank Transfer</option>
-                                                                <option value="Cheque">Cheque</option>
-                                                            </select>
-                                                        </div>
-                                                        <div class="mb-3">
-                                                            <label class="form-label">Notes</label>
-                                                            <input type="text" name="notes" class="form-control" placeholder="Optional transaction note">
-                                                        </div>
-                                                    </div>
-                                                    <div class="modal-footer">
-                                                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                                                        <button type="submit" class="btn btn-success">Confirm Payment</button>
-                                                    </div>
-                                                </form>
-                                            </div>
-                                        </div>
                                     @endif
                                 </div>
                             </td>
@@ -473,6 +435,48 @@
             </table>
         </div>
     </div>
+
+    {{-- Mark Paid Modals (rendered outside .card / .table-wrap stacking & overflow contexts) --}}
+    @foreach($employeePayrolls as $pay)
+        @if($pay->payment_status !== 'Paid' && in_array(auth()->user()->role, ['Administrator / Owner', 'Manager', 'Accounts Staff']))
+            <div class="modal fade" id="markPaidModal_{{ $pay->id }}" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog">
+                    <form method="post" action="/payroll/{{ $pay->id }}/paid" class="modal-content">
+                        @csrf
+                        <div class="modal-header">
+                            <h5 class="modal-title">Record Salary Payment</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p class="mb-3">
+                                Marking salary of <strong>PKR {{ number_format($pay->net_pay, 2) }}</strong> as paid for <strong>{{ $employee->name }}</strong>.
+                            </p>
+                            <div class="mb-3">
+                                <label class="form-label">Payment Date *</label>
+                                <input type="date" name="paid_at" value="{{ today()->toDateString() }}" class="form-control" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Payment Method *</label>
+                                <select name="payment_method" class="form-select" required>
+                                    <option value="Cash">Cash</option>
+                                    <option value="Bank Transfer">Bank Transfer</option>
+                                    <option value="Cheque">Cheque</option>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Notes</label>
+                                <input type="text" name="notes" class="form-control" placeholder="Optional transaction note">
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn btn-success">Confirm Payment</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endif
+    @endforeach
 
 {{-- Tab 4: CAREER HISTORY --}}
 @elseif($tab === 'history')

@@ -32,7 +32,7 @@ class PartyController extends Controller
     {
         if ($page === 'customers') {
             $q = DB::table('customers')->when($request->search, fn($b,$s)=>$b->where(fn($x)=>$x->where('name','like',"%$s%")->orWhere('business_name','like',"%$s%")->orWhere('phone','like',"%$s%")->orWhere('code','like',"%$s%")))->orderBy('name');
-            $rows = $q->paginate(12)->withQueryString();
+            $rows = $q->paginate(\App\Support\Pagination::perPage($request))->withQueryString();
             $customerIds = collect($rows->items())->pluck('id')->all();
             $orderStats = DB::table('orders')->whereIn('customer_id', $customerIds)->select('customer_id', DB::raw('count(*) as count'), DB::raw('coalesce(sum(total),0) as total'))->groupBy('customer_id')->get()->keyBy('customer_id');
             $chargesStats = DB::table('orders')->whereIn('customer_id', $customerIds)->whereNotIn('status', ['Cancelled'])->select('customer_id', DB::raw('coalesce(sum(total),0) as charges'))->groupBy('customer_id')->get()->keyBy('customer_id');
@@ -52,7 +52,7 @@ class PartyController extends Controller
                 }
         if ($page === 'suppliers') {
             $q = DB::table('suppliers')->when($request->search, fn($b,$s)=>$b->where(fn($x)=>$x->where('name','like',"%$s%")->orWhere('business_name','like',"%$s%")->orWhere('phone','like',"%$s%")->orWhere('code','like',"%$s%")))->orderBy('name');
-            $rows = $q->paginate(12)->withQueryString();
+            $rows = $q->paginate(\App\Support\Pagination::perPage($request))->withQueryString();
             $supplierIds = collect($rows->items())->pluck('id')->all();
             $purchaseStats = DB::table('purchases')->whereIn('supplier_id', $supplierIds)->select('supplier_id', DB::raw('count(*) as count'), DB::raw('coalesce(sum(total),0) as total'))->groupBy('supplier_id')->get()->keyBy('supplier_id');
             $openStats = DB::table('purchases')->whereIn('supplier_id', $supplierIds)->where('status', 'Open')->select('supplier_id', DB::raw('coalesce(sum(total),0) as charges'))->groupBy('supplier_id')->get()->keyBy('supplier_id');

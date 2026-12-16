@@ -32,7 +32,7 @@
             <p class="section-sub">Configurable organizational units for plant operations.</p>
         </div>
     </div>
-    <div class="table-wrap">
+    <div class="table-wrap d-none d-md-block">
         <table class="table">
             <thead>
                 <tr>
@@ -90,6 +90,27 @@
                 @endforelse
             </tbody>
         </table>
+    </div>
+    <div class="mobile-list d-md-none">
+        @forelse($departments as $dept)
+            <div class="mobile-record-card">
+                <div class="mobile-record-top">
+                    <div class="min-w-0">
+                        <div class="mobile-record-title text-truncate">{{ $dept->name }}</div>
+                        <div class="mobile-record-sub">{{ $dept->description ?: 'No description provided.' }}</div>
+                    </div>
+                    <span class="pill">{{ $dept->employees_count }} {{ \Illuminate\Support\Str::plural('staff', $dept->employees_count) }}</span>
+                </div>
+                <div class="mobile-record-actions">
+                    <a href="/?page_name=employees&department_id={{ $dept->id }}" class="btn btn-sm btn-outline-secondary">View Staff</a>
+                    @if(in_array(auth()->user()->role, ['Administrator / Owner', 'Manager']))
+                        <button type="button" class="btn btn-sm btn-outline-primary" data-dept="{{ json_encode(['id' => $dept->id, 'name' => $dept->name, 'description' => $dept->description ?? '']) }}" onclick="openEditDeptModal(JSON.parse(this.dataset.dept))">Edit</button>
+                    @endif
+                </div>
+            </div>
+        @empty
+            <x-soft.empty icon="bi-diagram-3" title="No departments configured yet" message="Click &quot;Add Department&quot; to create one." />
+        @endforelse
     </div>
 </div>
 

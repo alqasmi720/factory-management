@@ -31,7 +31,7 @@ class UserController extends Controller
 
     public function prepareWorkspace(Request $request, string $page, array $data): array
     {
-        if ($page === 'users') { abort_unless($request->user()->role==='Administrator / Owner',403); $data['users']=DB::table('users')->orderBy('name')->paginate(20);         }
+        if ($page === 'users') { abort_unless($request->user()->role==='Administrator / Owner',403); $data['users']=DB::table('users')->orderBy('name')->paginate(\App\Support\Pagination::perPage($request))->withQueryString();         }
         return $data;
     }
 }

@@ -12,10 +12,15 @@
 <body>
 <div class="shell">
     <aside class="sidebar" id="sidebar">
-        <a class="brand" href="/?page_name=dashboard">
-            <span class="brandmark"><i class="bi bi-buildings"></i></span>
-            <span>{{ $companyName }}<small class="d-block">Manufacturing Platform</small></span>
-        </a>
+        <div class="sidebar-header">
+            <a class="brand" href="/?page_name=dashboard">
+                <span class="brandmark"><i class="bi bi-buildings"></i></span>
+                <span>{{ $companyName }}<small class="d-block">Manufacturing Platform</small></span>
+            </a>
+            <button type="button" class="btn btn-light sidebar-close" id="sidebarClose" aria-label="Close navigation">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
         @php($navGroups=[
             ['Overview',[['dashboard','Dashboard','bi-grid-1x2']]],
             ['Production',[['products','Products','bi-box-seam'],['orders','Orders','bi-receipt'],['production','Production','bi-gear']]],
@@ -72,6 +77,7 @@
             </div>
         </div>
     </aside>
+    <div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
 
     <a class="skip-link" href="#main-content">Skip to content</a>
 
@@ -114,9 +120,9 @@
     })
 
     <main class="main" id="main-content">
-        <header class="topbar">
+        <header class="topbar" id="topbar">
             <div class="topbar-left">
-                <button class="btn btn-light mobile-toggle" onclick="document.getElementById('sidebar').classList.toggle('show')" aria-label="Toggle navigation" aria-expanded="false">
+                <button type="button" class="btn btn-light mobile-toggle" id="sidebarToggle" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false">
                     <i class="bi bi-list"></i>
                 </button>
                 <div class="breadcrumb">
@@ -127,15 +133,19 @@
                 </div>
             </div>
             <div class="topbar-actions">
-                <form method="get" action="/" class="global-search" role="search">
+                <form method="get" action="/" class="global-search" id="globalSearchForm" role="search">
                     <input type="hidden" name="page_name" value="search">
                     <label class="visually-hidden" for="globalSearch">Search customers, suppliers, or orders</label>
                     <i class="bi bi-search search-icon" aria-hidden="true"></i>
                     <input id="globalSearch" name="search" value="{{$page==='search'?request('search'):''}}" placeholder="Search..." autocomplete="off">
                     <kbd>⌘ K</kbd>
+                    <button type="button" class="mobile-search-cancel" id="mobileSearchClose" aria-label="Close search"><i class="bi bi-x-lg"></i></button>
                     <button class="visually-hidden" aria-label="Search">Search</button>
                 </form>
                 <div class="header-actions">
+                    <button type="button" class="icon-button mobile-search-toggle" id="mobileSearchOpen" aria-label="Open search" aria-expanded="false">
+                        <i class="bi bi-search"></i>
+                    </button>
                     <a class="icon-button notification-button" href="/?page_name=orders&active=1" aria-label="Active orders and alerts">
                         <i class="bi bi-bell"></i>
                         @if($sidebarOverdueOrders)<span class="notification-dot">{{$sidebarOverdueOrders}}</span>@endif
@@ -253,6 +263,21 @@
 
 <template id="itemTemplate"><div class="item-row border rounded-3 p-3 mb-3"><div class="d-flex justify-content-between align-items-center mb-3"><strong class="item-heading">Item</strong><button class="btn btn-sm btn-light text-danger remove-item" type="button"><i class="bi bi-trash"></i><span class="visually-hidden">Remove item</span></button></div><input type="hidden" data-field="product_id"><input type="hidden" data-field="product_type"><input type="hidden" data-field="paper_grade"><input type="hidden" data-field="paper_type"><div class="row g-2"><div class="col-12"><label class="form-label">Product *</label><div class="product-search-wrap position-relative"><div class="input-group"><span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-secondary"></i></span><input type="text" class="form-control border-start-0 product-search-input" placeholder="Search product by code, name, type, paper grade or type..." autocomplete="off"></div><div class="list-group position-absolute w-100 shadow-sm mt-1 d-none product-search-results" style="z-index:1050;max-height:240px;overflow-y:auto"></div></div><div class="product-selected-box d-none border rounded-3 p-2 bg-light mt-1"><div class="d-flex justify-content-between align-items-start gap-2"><div><div class="fw-semibold product-selected-title"></div><div class="small text-secondary product-selected-meta"></div></div><button type="button" class="btn btn-sm btn-outline-secondary change-product-btn">Change</button></div></div></div><div class="col-4"><label class="form-label">Length</label><input class="form-control" type="number" min="0" step=".01" data-field="length"></div><div class="col-4"><label class="form-label">Width</label><input class="form-control" type="number" min="0" step=".01" data-field="width"></div><div class="col-4"><label class="form-label">Height</label><input class="form-control" type="number" min="0" step=".01" data-field="height"></div><div class="col-4"><label class="form-label">Unit</label><select class="form-select" data-field="unit"><option>mm</option><option>cm</option><option>inch</option><option>pcs</option></select></div><div class="col-4"><label class="form-label">Quantity *</label><input class="form-control quantity" type="number" min="1" step="1" value="1" data-field="quantity" required></div><div class="col-4"><label class="form-label">Approved unit price *</label><input class="form-control price" type="number" min="0" step=".01" value="0" data-field="unit_price" required></div><div class="col-12"><label class="form-label">Item notes</label><input class="form-control" data-field="notes"></div></div><div class="text-end small mt-2 text-secondary">Line total: <strong class="line-total text-dark">PKR 0.00</strong></div></div></template>
 <script src="{{ parse_url(asset('vendor/bootstrap/js/bootstrap.bundle.min.js'), PHP_URL_PATH) }}"></script>
+<script>
+(() => {
+    const portalModal = (modal) => {
+        if (modal && modal.parentElement !== document.body && !modal.closest('form')) {
+            document.body.appendChild(modal);
+        }
+    };
+    document.addEventListener('DOMContentLoaded', () => {
+        document.querySelectorAll('.modal').forEach(portalModal);
+    });
+    document.addEventListener('show.bs.modal', (event) => {
+        portalModal(event.target);
+    });
+})();
+</script>
 <script src="{{ parse_url(asset('js/animations.js'), PHP_URL_PATH) }}"></script>
 <script>
     document.querySelectorAll('.app-toast').forEach((toast) => bootstrap.Toast.getOrCreateInstance(toast).show());
@@ -262,6 +287,6 @@ const initialItems=@json($editItems); (()=>{const list=document.getElementById('
 </script>
 <script>(()=>{const rows=document.getElementById('allocationRows');if(!rows)return;const tpl=document.getElementById('allocationTemplate');const add=()=>{const row=tpl.content.firstElementChild.cloneNode(true);const n=rows.children.length;row.querySelectorAll('[data-name]').forEach(el=>el.name=`allocations[${n}][${el.dataset.name}]`);row.querySelector('.remove-allocation').addEventListener('click',()=>row.remove());rows.appendChild(row)};document.getElementById('addAllocation').addEventListener('click',add);add()})();</script>
 <script>(()=>{const select=document.getElementById('payEmployee'),form=document.getElementById('employeePayForm'),amount=document.getElementById('payAmount');if(!select)return;select.addEventListener('change',()=>{const option=select.selectedOptions[0];amount.value=option?.dataset.pay||'';form.action='/employees/'+select.value+'/pay'})})();</script>
-<script>(()=>{const search=document.getElementById("globalSearch"),toggle=document.querySelector(".mobile-toggle"),sidebar=document.getElementById("sidebar");if(search){document.addEventListener("keydown",event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="k"){event.preventDefault();search.focus();search.select()}});search.form.addEventListener("submit",()=>{const button=search.form.querySelector("button");button.disabled=true;button.innerHTML="Searching…"})}const details=document.getElementById("quickCustomer"),customerSelect=document.getElementById("existingCustomer"),customerName=document.getElementById("quickCustomerName");if(details&&customerSelect&&customerName){const syncCustomerEntry=()=>{customerSelect.disabled=details.open;customerSelect.required=!details.open;customerName.required=details.open;if(details.open)customerSelect.value="";else customerName.value=""};details.addEventListener("toggle",syncCustomerEntry);syncCustomerEntry()}if(toggle&&sidebar){toggle.addEventListener("click",()=>toggle.setAttribute("aria-expanded",sidebar.classList.contains("show")?"true":"false"));sidebar.querySelectorAll("a").forEach(link=>link.addEventListener("click",()=>{sidebar.classList.remove("show");toggle.setAttribute("aria-expanded","false")}));document.addEventListener("keydown",event=>{if(event.key==="Escape"&&sidebar.classList.contains("show")){sidebar.classList.remove("show");toggle.setAttribute("aria-expanded","false");toggle.focus()}})}})();</script>
+<script>(()=>{const search=document.getElementById("globalSearch"),searchForm=document.getElementById("globalSearchForm"),topbar=document.getElementById("topbar"),searchOpen=document.getElementById("mobileSearchOpen"),searchClose=document.getElementById("mobileSearchClose"),toggle=document.getElementById("sidebarToggle"),sidebar=document.getElementById("sidebar"),sidebarClose=document.getElementById("sidebarClose"),backdrop=document.getElementById("sidebarBackdrop");const openSearch=()=>{if(!topbar)return;topbar.classList.add("is-searching");searchOpen?.setAttribute("aria-expanded","true");requestAnimationFrame(()=>{search?.focus();search?.select()})};const closeSearch=()=>{if(!topbar)return;topbar.classList.remove("is-searching");searchOpen?.setAttribute("aria-expanded","false");searchOpen?.focus()};if(search){document.addEventListener("keydown",event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="k"){event.preventDefault();if(window.innerWidth<1024&&topbar)openSearch();else{search.focus();search.select()}}else if(event.key==="Escape"&&topbar?.classList.contains("is-searching")){closeSearch()}});searchOpen?.addEventListener("click",openSearch);searchClose?.addEventListener("click",()=>{if(search.value){search.value="";search.focus()}else closeSearch()});searchForm?.addEventListener("submit",()=>{const button=searchForm.querySelector('button:not([type="button"])');if(button){button.disabled=true;button.innerHTML="Searching…"}})}const details=document.getElementById("quickCustomer"),customerSelect=document.getElementById("existingCustomer"),customerName=document.getElementById("quickCustomerName");if(details&&customerSelect&&customerName){const syncCustomerEntry=()=>{customerSelect.disabled=details.open;customerSelect.required=!details.open;customerName.required=details.open;if(details.open)customerSelect.value="";else customerName.value=""};details.addEventListener("toggle",syncCustomerEntry);syncCustomerEntry()}const setSidebar=open=>{if(!sidebar)return;sidebar.classList.toggle("show",open);backdrop?.classList.toggle("show",open);document.body.classList.toggle("sidebar-open",open);toggle?.setAttribute("aria-expanded",open?"true":"false")};if(toggle&&sidebar){toggle.addEventListener("click",()=>setSidebar(!sidebar.classList.contains("show")));sidebarClose?.addEventListener("click",()=>{setSidebar(false);toggle.focus()});backdrop?.addEventListener("click",()=>setSidebar(false));sidebar.querySelectorAll("a").forEach(link=>link.addEventListener("click",()=>setSidebar(false)));document.addEventListener("keydown",event=>{if(event.key==="Escape"&&sidebar.classList.contains("show")){setSidebar(false);toggle.focus()}})}})();</script>
 </body>
 </html>

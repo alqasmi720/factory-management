@@ -58,6 +58,7 @@
 <div class="card">
     <form method="get" class="filters row g-3 align-items-end">
         <input type="hidden" name="page_name" value="expenses">
+        @if(request('per_page'))<input type="hidden" name="per_page" value="{{request('per_page')}}">@endif
         <div class="col-md-4 col-lg-3">
             <label class="form-label">Show expenses</label>
             <select class="form-select" name="period">
@@ -80,7 +81,7 @@
         </div>
     </form>
 
-    <div class="table-wrap">
+    <div class="table-wrap d-none d-md-block">
         <table class="table">
             <thead>
                 <tr>
@@ -110,5 +111,23 @@
             </tbody>
         </table>
     </div>
-    <div class="p-3">{{$expenses->links()}}</div>
+    <div class="mobile-list d-md-none">
+        @forelse($expenses as $expense)
+            <div class="mobile-record-card">
+                <div class="mobile-record-top">
+                    <div class="min-w-0">
+                        <div class="mobile-record-title text-truncate">{{$expense->description}}</div>
+                        <div class="mobile-record-sub">{{\Carbon\Carbon::parse($expense->spent_at)->format('d M Y')}} · <span class="pill">{{$expense->category}}</span></div>
+                    </div>
+                    <strong class="tabular-nums text-nowrap">PKR {{number_format($expense->amount,2)}}</strong>
+                </div>
+                @if($expense->notes)
+                    <div class="small text-secondary mt-1">{{$expense->notes}}</div>
+                @endif
+            </div>
+        @empty
+            <x-soft.empty icon="bi-wallet2" title="No expenses recorded" message="No expenses in this period." />
+        @endforelse
+    </div>
+    <x-soft.pagination :paginator="$expenses" />
 </div>

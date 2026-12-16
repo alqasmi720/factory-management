@@ -47,7 +47,7 @@
                     <p class="section-sub">Active accounts can sign in according to their assigned role.</p>
                 </div>
             </div>
-            <div class="table-wrap">
+            <div class="table-wrap d-none d-md-block">
                 <table class="table">
                     <thead>
                         <tr>
@@ -80,7 +80,28 @@
                     </tbody>
                 </table>
             </div>
-            <div class="p-3">{{$users->links()}}</div>
+            <div class="mobile-list d-md-none">
+                @foreach($users as $u)
+                    <div class="mobile-record-card">
+                        <div class="mobile-record-top">
+                            <div class="min-w-0">
+                                <div class="mobile-record-title text-truncate">{{$u->name}}</div>
+                                <div class="mobile-record-sub text-truncate">{{$u->email}} · {{$u->role}}</div>
+                            </div>
+                            <span class="status {{$u->active?'Delivered':'Cancelled'}}">{{$u->active?'Active':'Inactive'}}</span>
+                        </div>
+                        @if(auth()->id() !== $u->id)
+                            <div class="mobile-record-actions">
+                                <form method="post" action="/users/{{$u->id}}/toggle-status" class="w-100" onsubmit="return confirm('Change active status for this user?')">
+                                    @csrf
+                                    <button class="btn btn-sm btn-outline-secondary w-100">{{$u->active?'Deactivate':'Activate'}}</button>
+                                </form>
+                            </div>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+            <x-soft.pagination :paginator="$users" />
         </div>
     </div>
 </div>

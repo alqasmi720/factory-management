@@ -108,14 +108,34 @@ class OrderController extends Controller
                 ->when($request->payment_status,function($b,$s){$comparison=$s==='Paid'?'>=':'<';$b->whereRaw('(select coalesce(sum(a.amount),0) from customer_payment_allocations a join customer_payments p on p.id=a.customer_payment_id where a.order_id=orders.id and p.voided_at is null) '.$comparison.' orders.total');})
                 ->when($request->outstanding,fn($b)=>$b->whereRaw('(select coalesce(sum(a.amount),0) from customer_payment_allocations a join customer_payments p on p.id=a.customer_payment_id where a.order_id=orders.id and p.voided_at is null) < orders.total'))
                 ->when($request->from,fn($b,$s)=>$b->whereDate('ordered_at','>=',$s))->when($request->to,fn($b,$s)=>$b->whereDate('ordered_at','<=',$s))->latest('ordered_at');
-            $data['rows']=$q->paginate(12)->withQueryString();
+            $data['rows']=$q->paginate(\App\Support\Pagination::perPage($request))->withQueryString();
             $orderIds=collect($data['rows']->items())->pluck('id')->all();
             $data['paidByOrder']=$orderIds?DB::table('customer_payment_allocations as a')->join('customer_payments as p','p.id','=','a.customer_payment_id')->whereIn('a.order_id',$orderIds)->whereNull('p.voided_at')->select('a.order_id',DB::raw('coalesce(sum(a.amount),0) as paid'))->groupBy('a.order_id')->pluck('paid','a.order_id')->all():[];
             $data['customersList']=DB::table('customers')->where('active',1)->orderBy('name')->get(); $data['orderReceivables']=DB::table('customers')->sum('opening_balance')+DB::table('orders')->whereNotIn('status',['Cancelled'])->sum('total')-DB::table('customer_payments')->whereNull('voided_at')->sum('amount'); $data['periodPayments']=DB::table('customer_payments')->whereNull('voided_at')->when($request->from,fn($b,$d)=>$b->whereDate('paid_at','>=',$d))->when($request->to,fn($b,$d)=>$b->whereDate('paid_at','<=',$d))->sum('amount');
                 }
-        if ($page === 'new-order' || $page === 'edit-order') { $data['customersList']=DB::table('customers')->where('active',1)->orderBy('name')->get(); $data['dimensionFormulas']=DB::table('dimension_formulas')->where('active',true)->get()->keyBy('kind'); $data['editing']=$page==='edit-order'; $data['selectedCustomer']=$request->customer_id; if($page==='edit-order'){ $data['record']=DB::table('orders')->where('id',$request->id)->first() ?? abort(404); abort_unless($data['record']->status==='Pending',403,'Orders may only be edited before production begins.'); $data['selectedCustomer']=$data['record']->customer_id; $data['editItems']=DB::table('order_items')->where('order_id',$request->id)->get(); }         }
+        if ($page === 'new-order' || $page === 'edit-order') {
+            $data['customersList'] = DB::table('customers')->where('active', 1)->orderBy('name')->get();
+            $data['dimensionFormulas'] = DB::table('dimension_formulas')->where('active', true)->get()->keyBy('kind');
+            $data['editing'] = $page === 'edit-order';
+            $data['selectedCustomer'] = $request->customer_id;
+            $year = (int) now()->year;
+            $seq = (int) (DB::table('document_sequences')->where('series', 'order')->where('year', $year)->value('last_value') ?? 0);
+            $data['nextOrderPreview'] = sprintf('ORD-%d-%06d', $year, $seq + 1);
+            $data['existingPaid'] = '0.00';
+            if ($page === 'edit-order') {
+                $data['record'] = DB::table('orders')->where('id', $request->id)->first() ?? abort(404);
+                abort_unless($data['record']->status === 'Pending', 403, 'Orders may only be edited before production begins.');
+                $data['selectedCustomer'] = $data['record']->customer_id;
+                $data['editItems'] = DB::table('order_items')->where('order_id', $request->id)->get();
+                $data['existingPaid'] = (string) (DB::table('customer_payment_allocations as a')
+                    ->join('customer_payments as p', 'p.id', '=', 'a.customer_payment_id')
+                    ->where('a.order_id', $request->id)
+                    ->whereNull('p.voided_at')
+                    ->sum('a.amount') ?? 0);
+            }
+        }
         if ($page === 'order') { $data['record']=DB::table('orders')->join('customers','customers.id','=','orders.customer_id')->select('orders.*','customers.name as customer','customers.code as customer_code')->where('orders.id',$request->id)->first() ?? abort(404); $data['items']=DB::table('order_items')->where('order_id',$request->id)->get(); $data['payments']=DB::table('customer_payments')->join('customer_payment_allocations','customer_payment_allocations.customer_payment_id','=','customer_payments.id')->where('customer_payment_allocations.order_id',$request->id)->whereNull('customer_payments.voided_at')->select('customer_payments.*','customer_payment_allocations.amount as allocated_amount')->latest('paid_at')->get(); $data['paid']=DB::table('customer_payment_allocations')->join('customer_payments','customer_payments.id','=','customer_payment_allocations.customer_payment_id')->where('customer_payment_allocations.order_id',$request->id)->whereNull('customer_payments.voided_at')->sum('customer_payment_allocations.amount');         }
-        if ($page === 'production') { $data['orders']=DB::table('orders')->join('customers','customers.id','=','orders.customer_id')->select('orders.*','customers.name as customer')->whereIn('orders.status',['Pending','In Production','Ready for Delivery'])->orderBy('expected_at')->paginate(20)->withQueryString();         }
+        if ($page === 'production') { $data['orders']=DB::table('orders')->join('customers','customers.id','=','orders.customer_id')->select('orders.*','customers.name as customer')->whereIn('orders.status',['Pending','In Production','Ready for Delivery'])->orderBy('expected_at')->paginate(\App\Support\Pagination::perPage($request))->withQueryString();         }
         return $data;
     }
 }

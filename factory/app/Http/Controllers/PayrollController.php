@@ -247,7 +247,7 @@ class PayrollController extends Controller
                 })
                 ->latest('period_start');
 
-            $data['payrolls'] = $payrollQuery->paginate(15)->withQueryString();
+            $data['payrolls'] = $payrollQuery->paginate(\App\Support\Pagination::perPage($request))->withQueryString();
             $data['departments'] = \App\Models\Department::orderBy('name')->get();
             $data['activeEmployees'] = \App\Models\Employee::where('status', 'active')->orderBy('name')->get();
 

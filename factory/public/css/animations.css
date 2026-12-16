@@ -1,7 +1,7 @@
 /* Shared, low-cost motion for the signed-in shell and login page only. */
 @keyframes app-fade-rise {
-    from { opacity: 0; transform: translateY(8px); }
-    to { opacity: 1; transform: none; }
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
 @keyframes app-slide-in {
@@ -36,7 +36,15 @@
 
 .content,
 .login {
-    animation: app-fade-rise 350ms ease-out both;
+    animation: app-fade-rise 250ms ease-out backwards;
+}
+
+body.modal-open .content,
+body.modal-open .card-lift,
+body.modal-open .employee-card,
+body.modal-open .dashboard-kpi {
+    animation: none !important;
+    transform: none !important;
 }
 
 .card-lift {

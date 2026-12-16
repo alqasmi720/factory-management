@@ -262,7 +262,7 @@ class AttendanceController extends Controller
                     })
                     ->latest('work_date');
 
-                $data['historyRecords'] = $histQuery->paginate(25)->withQueryString();
+                $data['historyRecords'] = $histQuery->paginate(\App\Support\Pagination::perPage($request))->withQueryString();
                 $data['allEmployeesList'] = \App\Models\Employee::orderBy('name')->get();
                 $data['historyMonth'] = $month;
             }

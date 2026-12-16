@@ -180,7 +180,7 @@ class ProductController extends Controller
                 ->when($statusFilter !== 'all', fn($q) => $q->where('status', $statusFilter))
                 ->orderBy('name');
 
-            $data['products'] = $productsQuery->paginate(15)->withQueryString();
+            $data['products'] = $productsQuery->paginate(\App\Support\Pagination::perPage($request))->withQueryString();
             $data['productTypes'] = \App\Models\ProductType::orderBy('name')->get();
             $data['paperGrades'] = \App\Models\Product::whereNotNull('paper_grade')->where('paper_grade', '!=', '')->distinct()->orderBy('paper_grade')->pluck('paper_grade');
             $data['paperTypes'] = \App\Models\Product::whereNotNull('paper_type')->where('paper_type', '!=', '')->distinct()->orderBy('paper_type')->pluck('paper_type');

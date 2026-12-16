@@ -9,6 +9,8 @@
 <div class="card mb-4">
     <form class="filters d-flex flex-wrap gap-3 align-items-end" method="get">
         <input type="hidden" name="page_name" value="transactions">
+        @if(request('customer_per_page'))<input type="hidden" name="customer_per_page" value="{{request('customer_per_page')}}">@endif
+        @if(request('supplier_per_page'))<input type="hidden" name="supplier_per_page" value="{{request('supplier_per_page')}}">@endif
         <div style="min-width:170px">
             <label class="form-label">From</label>
             <input class="form-control" type="date" name="from" value="{{request('from')}}">
@@ -35,7 +37,7 @@
                 <p class="section-sub">Incoming customer payments, printable PDF receipts, and invoice allocations.</p>
             </div>
         </div>
-        <div class="table-wrap">
+        <div class="table-wrap d-none d-md-block">
             <table class="table">
                 <thead>
                     <tr>
@@ -82,7 +84,44 @@
                 </tbody>
             </table>
         </div>
-        <div class="p-3">{{$customerTransactions->links()}}</div>
+        <div class="mobile-list d-md-none">
+            @forelse($customerTransactions as $t)
+                <div class="mobile-record-card">
+                    <div class="mobile-record-top">
+                        <div class="min-w-0">
+                            <a class="mobile-record-title d-block text-truncate" href="/?page_name=customer&id={{$t->customer_id}}">{{$t->party_name}}</a>
+                            <div class="mobile-record-sub"><span class="pill">{{$t->number}}</span> · {{\Carbon\Carbon::parse($t->paid_at)->format('d M Y')}}</div>
+                        </div>
+                        <strong class="tabular-nums text-nowrap">PKR {{number_format($t->amount,2)}}</strong>
+                    </div>
+                    <div class="mobile-record-grid">
+                        <div>
+                            <span class="label">Method</span>
+                            <strong>{{$t->method}}</strong>
+                        </div>
+                        <div>
+                            <span class="label">Reference</span>
+                            <strong>{{$t->reference?:'—'}}</strong>
+                        </div>
+                    </div>
+                    <div class="mobile-record-actions">
+                        <a class="btn btn-sm btn-light" href="/documents/payments/customer/{{$t->id}}/receipt.pdf" target="_blank">Receipt PDF</a>
+                        <a class="btn btn-sm btn-outline-primary" href="/?page_name=allocate&type=customer&payment_id={{$t->id}}">Allocate</a>
+                    </div>
+                    <details class="mt-2">
+                        <summary class="small text-danger fw-semibold" style="cursor:pointer">Void receipt</summary>
+                        <form method="post" action="/payments/customer/{{$t->id}}/void" class="d-flex flex-column gap-2 mt-2">
+                            @csrf
+                            <input class="form-control form-control-sm" name="reason" placeholder="Reason (5+ chars)" minlength="5" required>
+                            <button class="btn btn-sm btn-danger">Confirm void</button>
+                        </form>
+                    </details>
+                </div>
+            @empty
+                <x-soft.empty icon="bi-cash-coin" title="No customer receipts found" message="No receipts match the selected date range." />
+            @endforelse
+        </div>
+        <x-soft.pagination :paginator="$customerTransactions" per-page-param="customer_per_page" />
     </div>
 
     <div class="card">
@@ -92,7 +131,7 @@
                 <p class="section-sub">Outgoing payments to suppliers and purchase invoice allocations.</p>
             </div>
         </div>
-        <div class="table-wrap">
+        <div class="table-wrap d-none d-md-block">
             <table class="table">
                 <thead>
                     <tr>
@@ -139,6 +178,43 @@
                 </tbody>
             </table>
         </div>
-        <div class="p-3">{{$supplierTransactions->links()}}</div>
+        <div class="mobile-list d-md-none">
+            @forelse($supplierTransactions as $t)
+                <div class="mobile-record-card">
+                    <div class="mobile-record-top">
+                        <div class="min-w-0">
+                            <a class="mobile-record-title d-block text-truncate" href="/?page_name=supplier&id={{$t->supplier_id}}">{{$t->party_name}}</a>
+                            <div class="mobile-record-sub"><span class="pill">{{$t->number}}</span> · {{\Carbon\Carbon::parse($t->paid_at)->format('d M Y')}}</div>
+                        </div>
+                        <strong class="tabular-nums text-nowrap">PKR {{number_format($t->amount,2)}}</strong>
+                    </div>
+                    <div class="mobile-record-grid">
+                        <div>
+                            <span class="label">Method</span>
+                            <strong>{{$t->method}}</strong>
+                        </div>
+                        <div>
+                            <span class="label">Reference</span>
+                            <strong>{{$t->reference?:'—'}}</strong>
+                        </div>
+                    </div>
+                    <div class="mobile-record-actions">
+                        <a class="btn btn-sm btn-light" href="/documents/payments/supplier/{{$t->id}}/receipt.pdf" target="_blank">Receipt PDF</a>
+                        <a class="btn btn-sm btn-outline-primary" href="/?page_name=allocate&type=supplier&payment_id={{$t->id}}">Allocate</a>
+                    </div>
+                    <details class="mt-2">
+                        <summary class="small text-danger fw-semibold" style="cursor:pointer">Void payment</summary>
+                        <form method="post" action="/payments/supplier/{{$t->id}}/void" class="d-flex flex-column gap-2 mt-2">
+                            @csrf
+                            <input class="form-control form-control-sm" name="reason" placeholder="Reason (5+ chars)" minlength="5" required>
+                            <button class="btn btn-sm btn-danger">Confirm void</button>
+                        </form>
+                    </details>
+                </div>
+            @empty
+                <x-soft.empty icon="bi-cash-stack" title="No supplier payments found" message="No supplier payments match the selected date range." />
+            @endforelse
+        </div>
+        <x-soft.pagination :paginator="$supplierTransactions" per-page-param="supplier_per_page" />
     </div>
 </div>

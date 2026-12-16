@@ -26,6 +26,7 @@
 <div class="card">
     <form class="filters row g-3 align-items-end" method="get">
         <input type="hidden" name="page_name" value="orders">
+        @if(request('per_page'))<input type="hidden" name="per_page" value="{{request('per_page')}}">@endif
         <div class="col-lg-3">
             <label class="form-label">Search</label>
             <input class="form-control" name="search" value="{{request('search')}}" placeholder="Order number or customer">
@@ -55,7 +56,7 @@
         </div>
     </form>
 
-    <div class="table-wrap">
+    <div class="table-wrap d-none d-md-block">
         <table class="table">
             <thead>
                 <tr>
@@ -109,5 +110,39 @@
             </tbody>
         </table>
     </div>
-    <div class="p-3">{{$rows->links()}}</div>
+
+    <div class="mobile-list d-md-none">
+        @forelse($rows as $r)
+            @php($paid=(string)($paidByOrder[$r->id]??$ledger->orderPaid($r->id)))
+            @php($remaining=bccomp((string)$r->total,$paid,2)>0?bcsub((string)$r->total,$paid,2):'0.00')
+            <div class="mobile-record-card">
+                <div class="mobile-record-top">
+                    <div class="min-w-0">
+                        <a class="mobile-record-title d-block" href="/?page_name=order&id={{$r->id}}">{{$r->number}}</a>
+                        <div class="mobile-record-sub text-truncate">{{$r->customer}} · {{\Carbon\Carbon::parse($r->ordered_at)->format('d M Y')}}</div>
+                    </div>
+                    <span class="status {{Str::slug($r->status)}}">{{$r->status}}</span>
+                </div>
+                @if(auth()->user()->role!=='Operational Staff')
+                    <div class="mobile-record-grid">
+                        <div>
+                            <span class="label">Total</span>
+                            <strong class="tabular-nums">PKR {{number_format((float)$r->total,2)}}</strong>
+                        </div>
+                        <div>
+                            <span class="label">Balance</span>
+                            <strong class="tabular-nums">PKR {{number_format((float)$remaining,2)}}</strong>
+                        </div>
+                    </div>
+                @endif
+                <div class="mobile-record-actions">
+                    <a class="btn btn-sm btn-outline-primary" href="/?page_name=order&id={{$r->id}}">View order</a>
+                </div>
+            </div>
+        @empty
+            <x-soft.empty icon="bi-inbox" title="No orders found" message="No orders match these filters." />
+        @endforelse
+    </div>
+
+    <x-soft.pagination :paginator="$rows" />
 </div>

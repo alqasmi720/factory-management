@@ -273,7 +273,7 @@ class PurchaseController extends Controller
                 ->when($request->supplier_id, fn($q, $id) => $q->where('purchases.supplier_id', $id))
                 ->when($request->from, fn($q, $d) => $q->whereDate('purchased_at', '>=', $d))
                 ->when($request->to, fn($q, $d) => $q->whereDate('purchased_at', '<=', $d))
-                ->latest('purchased_at')->paginate(15)->withQueryString();
+                ->latest('purchased_at')->paginate(\App\Support\Pagination::perPage($request))->withQueryString();
             $purchaseIds = collect($data['rows']->items())->pluck('id')->all();
             $data['paidByPurchase'] = $purchaseIds ? DB::table('supplier_payment_allocations as a')
                 ->join('supplier_payments as p', 'p.id', '=', 'a.supplier_payment_id')

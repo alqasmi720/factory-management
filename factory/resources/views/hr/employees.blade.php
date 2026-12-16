@@ -34,6 +34,7 @@
 <div class="card mb-4">
     <form method="get" action="/" class="filters d-flex flex-wrap align-items-end justify-content-between gap-2">
         <input type="hidden" name="page_name" value="employees">
+        @if(request('per_page'))<input type="hidden" name="per_page" value="{{ request('per_page') }}">@endif
         <div class="d-flex flex-wrap gap-2 align-items-end flex-grow-1">
             <div style="min-width: 240px; max-width: 360px;">
                 <label class="form-label mb-1">Search</label>
@@ -179,9 +180,11 @@
     @endforelse
 </div>
 
-<div class="d-flex justify-content-center">
-    {{ $employees->links() }}
+@if($employees->total() > 0)
+<div class="card">
+    <x-soft.pagination :paginator="$employees" />
 </div>
+@endif
 
 {{-- Add / Edit Employee Modal --}}
 <div class="modal fade" id="employeeModal" tabindex="-1" aria-labelledby="empModalTitle" aria-hidden="true">

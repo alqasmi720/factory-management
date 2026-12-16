@@ -3,9 +3,9 @@
         <h1>Reports</h1>
         <p>Choose a report and period to view business totals.</p>
     </div>
-    <div class="d-flex gap-2">
+    <div class="quick">
         <a href="{{ route('reports.print', request()->query() + ['autoprint' => 1]) }}" target="_blank" class="btn btn-outline-secondary"><i class="bi bi-printer"></i> Download PDF / Print</a>
-        <span class="small text-secondary align-self-center">Choose “Save as PDF” as the printer.</span>
+        <span class="small text-secondary align-self-center d-none d-sm-inline">Choose “Save as PDF” as the printer.</span>
         <a class="btn btn-outline-primary" href="{{ route('reports.excel', request()->query()) }}"><i class="bi bi-file-earmark-spreadsheet"></i> Download Excel</a>
     </div>
 </div>

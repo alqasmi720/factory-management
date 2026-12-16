@@ -14,6 +14,7 @@
 <div class="card">
     <form class="filters row g-3 align-items-end" method="get">
         <input type="hidden" name="page_name" value="{{$page}}">
+        @if(request('per_page'))<input type="hidden" name="per_page" value="{{request('per_page')}}">@endif
         <div class="col-md-6 col-lg-5">
             <label class="form-label">Search {{$isCustomer?'customers':'suppliers'}}</label>
             <div class="input-group">
@@ -29,7 +30,7 @@
         </div>
     </form>
 
-    <div class="table-wrap">
+    <div class="table-wrap d-none d-md-block">
         <table class="table">
             <thead>
                 <tr>
@@ -75,5 +76,40 @@
             </tbody>
         </table>
     </div>
-    <div class="p-3">{{$rows->links()}}</div>
+
+    <div class="mobile-list d-md-none">
+        @forelse($rows as $r)
+            @php($stat=$rowStats[$r->id]??null)
+            @php($count=$stat['count'] ?? 0)
+            @php($total=$stat['total'] ?? 0)
+            @php($paid=$stat['paid'] ?? 0)
+            @php($bal=$stat['balance'] ?? 0)
+            <div class="mobile-record-card">
+                <div class="mobile-record-top">
+                    <div class="min-w-0">
+                        <a class="mobile-record-title d-block text-truncate" href="/?page_name={{$isCustomer?'customer':'supplier'}}&id={{$r->id}}">{{$r->name}}</a>
+                        <div class="mobile-record-sub text-truncate">{{$r->business_name ? $r->business_name . ' · ' : ''}}{{$r->phone ?: 'No phone'}}</div>
+                    </div>
+                    <span class="pill">{{$r->code}}</span>
+                </div>
+                <div class="mobile-record-grid">
+                    <div>
+                        <span class="label">Total Billed</span>
+                        <strong class="tabular-nums">PKR {{number_format((float)$total,2)}}</strong>
+                    </div>
+                    <div>
+                        <span class="label">Balance ({{$count}} {{$isCustomer?'orders':'purchases'}})</span>
+                        <strong class="tabular-nums">PKR {{number_format((float)$bal,2)}}</strong>
+                    </div>
+                </div>
+                <div class="mobile-record-actions">
+                    <a class="btn btn-sm btn-outline-primary" href="/?page_name={{$isCustomer?'customer':'supplier'}}&id={{$r->id}}">View account</a>
+                </div>
+            </div>
+        @empty
+            <x-soft.empty icon="bi-person-plus" title="No records found" message="Add your first {{$isCustomer?'customer':'supplier'}} to get started." />
+        @endforelse
+    </div>
+
+    <x-soft.pagination :paginator="$rows" />
 </div>
