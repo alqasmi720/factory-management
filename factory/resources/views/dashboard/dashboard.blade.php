@@ -30,12 +30,10 @@
         @if(auth()->user()->role!=='Operational Staff' || !in_array($label,['Customer Balances','Supplier Balances','Received Today']))
         <a class="dashboard-kpi" href="{{$url}}">
             <div class="kpi-top">
-                <div>
-                    <div class="kpi-label mt-0">{{$label}}</div>
-                    <div class="kpi-value tabular-nums" data-count-value="{{ preg_replace('/[^0-9.\\-]/', '', (string) $value) }}" data-count-final="{{ $value }}">{{$value}}</div>
-                </div>
+                <div class="kpi-label">{{$label}}</div>
                 <span class="kpi-icon {{$gradClass}}"><i class="bi {{$icon}}"></i></span>
             </div>
+            <div class="kpi-value tabular-nums" data-count-value="{{ preg_replace('/[^0-9.\\-]/', '', (string) $value) }}" data-count-final="{{ $value }}">{{$value}}</div>
             <div class="kpi-note">{{$note}}</div>
             <div class="kpi-breakdown">
                 <span><i class="dot dot-green"></i>{{$detailA}}</span>

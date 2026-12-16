@@ -21,18 +21,16 @@
 @else
 <div class="card soft-kpi">
 @endif
-    <div class="soft-kpi-body">
-        <div class="soft-kpi-copy">
-            <span class="soft-kpi-label">{{ $label }}</span>
-            <div class="soft-kpi-value tabular-nums {{ $valueClass }}">{{ $value }}</div>
-            @if($note)
-                <div class="soft-kpi-note">{{ $note }}</div>
-            @endif
-        </div>
-        <div class="soft-kpi-icon {{ $gradClass }}">
+    <div class="soft-kpi-top">
+        <span class="soft-kpi-label">{{ $label }}</span>
+        <span class="soft-kpi-icon {{ $gradClass }}" aria-hidden="true">
             <i class="bi {{ $icon }}"></i>
-        </div>
+        </span>
     </div>
+    <div class="soft-kpi-value tabular-nums {{ $valueClass }}">{{ $value }}</div>
+    @if($note)
+        <div class="soft-kpi-note">{{ $note }}</div>
+    @endif
 @if($href)
 </a>
 @else

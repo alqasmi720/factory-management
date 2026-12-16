@@ -46,19 +46,11 @@
     </div>
 
     {{-- Daily Metrics --}}
-    <div class="row g-3 mb-4">
-        <div class="col-6 col-md-3">
-            <x-soft.kpi label="Active Staff" :value="$dailyTotalActive" note="Expected workforce" icon="bi-people-fill" gradient="indigo" />
-        </div>
-        <div class="col-6 col-md-3">
-            <x-soft.kpi label="Present" :value="$dailyPresent" :note="$dailyCheckedIn . ' checked in on floor'" icon="bi-check2-circle" gradient="emerald" valueClass="text-success" />
-        </div>
-        <div class="col-6 col-md-3">
-            <x-soft.kpi label="Absent" :value="$dailyAbsent" note="Marked absent today" icon="bi-x-circle" gradient="amber" valueClass="text-danger" />
-        </div>
-        <div class="col-6 col-md-3">
-            <x-soft.kpi label="Not Marked" :value="$dailyNotMarked" note="Pending attendance entry" icon="bi-hourglass-split" gradient="info" valueClass="text-warning" />
-        </div>
+    <div class="soft-kpi-grid soft-kpi-grid-4">
+        <x-soft.kpi label="Active Staff" :value="$dailyTotalActive" note="Expected workforce" icon="bi-people-fill" gradient="indigo" />
+        <x-soft.kpi label="Present" :value="$dailyPresent" :note="$dailyCheckedIn . ' checked in on floor'" icon="bi-check2-circle" gradient="emerald" valueClass="text-success" />
+        <x-soft.kpi label="Absent" :value="$dailyAbsent" note="Marked absent today" icon="bi-x-circle" gradient="amber" valueClass="text-danger" />
+        <x-soft.kpi label="Not Marked" :value="$dailyNotMarked" note="Pending attendance entry" icon="bi-hourglass-split" gradient="info" valueClass="text-warning" />
     </div>
 
     {{-- Date Selection & Filter Card --}}

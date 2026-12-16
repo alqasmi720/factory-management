@@ -13,13 +13,9 @@
 </div>
 
 @if(auth()->user()->role!=='Operational Staff')
-<div class="row g-3 mb-4">
-    <div class="col-md-6">
-        <x-soft.kpi label="Total Outstanding Receivables" value="PKR {{number_format($orderReceivables,2)}}" icon="bi-wallet2" gradient="indigo" />
-    </div>
-    <div class="col-md-6">
-        <x-soft.kpi label="Payments in selected period" value="PKR {{number_format($periodPayments,2)}}" icon="bi-arrow-down-left" gradient="emerald" />
-    </div>
+<div class="soft-kpi-grid soft-kpi-grid-2">
+    <x-soft.kpi label="Total Outstanding Receivables" value="PKR {{number_format($orderReceivables,2)}}" icon="bi-wallet2" gradient="indigo" />
+    <x-soft.kpi label="Payments in selected period" value="PKR {{number_format($periodPayments,2)}}" icon="bi-arrow-down-left" gradient="emerald" />
 </div>
 @endif
 

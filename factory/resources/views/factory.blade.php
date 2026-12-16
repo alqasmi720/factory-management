@@ -67,6 +67,11 @@
         @endforeach
 
         <div class="side-foot">
+            <div class="d-lg-none mb-2">
+                <button type="button" class="btn btn-light btn-sm w-100 justify-content-between" id="themeToggleDrawer">
+                    <span class="d-inline-flex align-items-center gap-2"><i class="bi bi-moon-stars"></i><span class="theme-label">Dark mode</span></span>
+                </button>
+            </div>
             <div class="side-foot-card">
                 <span class="brandmark" style="width:32px;height:32px;flex:0 0 32px;font-size:12px;border-radius:9px">{{strtoupper(substr(auth()->user()->name,0,1))}}</span>
                 <span class="flex-grow-1 min-w-0">
@@ -150,7 +155,7 @@
                         <i class="bi bi-bell"></i>
                         @if($sidebarOverdueOrders)<span class="notification-dot">{{$sidebarOverdueOrders}}</span>@endif
                     </a>
-                    <button type="button" class="icon-button" id="themeToggle" aria-label="Toggle dark mode">
+                    <button type="button" class="icon-button theme-toggle-desktop" id="themeToggle" aria-label="Toggle dark mode">
                         <i class="bi bi-moon-stars"></i>
                     </button>
                     <div class="dropdown">
@@ -167,6 +172,11 @@
                                 <small class="text-secondary">{{auth()->user()->role}}</small>
                             </div>
                             <div class="dropdown-divider"></div>
+                            <div class="px-3 pb-2 d-lg-none">
+                                <button type="button" class="btn btn-light w-100 btn-sm justify-content-start" id="themeToggleMenu">
+                                    <i class="bi bi-moon-stars"></i><span class="theme-label">Dark mode</span>
+                                </button>
+                            </div>
                             <form method="post" action="/logout" class="px-3 pb-2">
                                 @csrf
                                 <button class="btn btn-outline-secondary w-100 btn-sm">Sign out</button>

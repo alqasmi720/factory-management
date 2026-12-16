@@ -5,19 +5,11 @@
     </div>
 </div>
 
-<div class="row g-3 mb-4">
-    <div class="col-md-3">
-        <x-soft.kpi label="Today" value="PKR {{number_format($dailyExpenseTotal,2)}}" icon="bi-calendar-day" gradient="amber" />
-    </div>
-    <div class="col-md-3">
-        <x-soft.kpi label="This week" value="PKR {{number_format($weeklyExpenseTotal,2)}}" icon="bi-calendar-week" gradient="info" />
-    </div>
-    <div class="col-md-3">
-        <x-soft.kpi label="This month" value="PKR {{number_format($monthlyExpenseTotal,2)}}" icon="bi-calendar-month" gradient="indigo" />
-    </div>
-    <div class="col-md-3">
-        <x-soft.kpi label="Selected period" value="PKR {{number_format($expenseTotal,2)}}" note="{{\Carbon\Carbon::parse($expenseStart)->format('d M Y')}} – {{\Carbon\Carbon::parse($expenseEnd)->format('d M Y')}}" icon="bi-wallet2" gradient="dark" />
-    </div>
+<div class="soft-kpi-grid soft-kpi-grid-4">
+    <x-soft.kpi label="Today" value="PKR {{number_format($dailyExpenseTotal,2)}}" icon="bi-calendar-day" gradient="amber" />
+    <x-soft.kpi label="This week" value="PKR {{number_format($weeklyExpenseTotal,2)}}" icon="bi-calendar-week" gradient="info" />
+    <x-soft.kpi label="This month" value="PKR {{number_format($monthlyExpenseTotal,2)}}" icon="bi-calendar-month" gradient="indigo" />
+    <x-soft.kpi label="Selected period" value="PKR {{number_format($expenseTotal,2)}}" note="{{\Carbon\Carbon::parse($expenseStart)->format('d M Y')}} – {{\Carbon\Carbon::parse($expenseEnd)->format('d M Y')}}" icon="bi-wallet2" gradient="dark" />
 </div>
 
 <div id="expenseEntry" class="card p-4 mb-4">

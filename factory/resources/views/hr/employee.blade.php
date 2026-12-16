@@ -341,16 +341,10 @@
 
 {{-- Tab 3: PAYROLL & PAYSLIPS --}}
 @elseif($tab === 'payroll')
-    <div class="row g-3 mb-4">
-        <div class="col-6 col-md-4">
-            <x-soft.kpi label="Total Salary Paid to Date" :value="'PKR ' . number_format($totalPaidToEmployee ?? 0, 0)" note="Cleared disbursements" icon="bi-cash-stack" gradient="emerald" valueClass="text-success" />
-        </div>
-        <div class="col-6 col-md-4">
-            <x-soft.kpi label="Pending / Unpaid Payroll" :value="'PKR ' . number_format($totalPendingPayroll ?? 0, 0)" note="Awaiting payment settlement" icon="bi-clock-history" gradient="amber" :valueClass="($totalPendingPayroll ?? 0) > 0 ? 'text-warning' : ''" />
-        </div>
-        <div class="col-12 col-md-4">
-            <x-soft.kpi label="Current Base Rate" :value="'PKR ' . number_format($employee->pay_amount ?: $employee->weekly_pay, 0)" :note="ucfirst($employee->pay_type) . ' agreed salary'" icon="bi-wallet2" gradient="indigo" />
-        </div>
+    <div class="soft-kpi-grid soft-kpi-grid-3">
+        <x-soft.kpi label="Total Salary Paid to Date" :value="'PKR ' . number_format($totalPaidToEmployee ?? 0, 0)" note="Cleared disbursements" icon="bi-cash-stack" gradient="emerald" valueClass="text-success" />
+        <x-soft.kpi label="Pending / Unpaid Payroll" :value="'PKR ' . number_format($totalPendingPayroll ?? 0, 0)" note="Awaiting payment settlement" icon="bi-clock-history" gradient="amber" :valueClass="($totalPendingPayroll ?? 0) > 0 ? 'text-warning' : ''" />
+        <x-soft.kpi label="Current Base Rate" :value="'PKR ' . number_format($employee->pay_amount ?: $employee->weekly_pay, 0)" :note="ucfirst($employee->pay_type) . ' agreed salary'" icon="bi-wallet2" gradient="indigo" />
     </div>
 
     <div class="card">

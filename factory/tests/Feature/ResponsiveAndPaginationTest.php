@@ -25,6 +25,8 @@ class ResponsiveAndPaginationTest extends TestCase
             ->assertSee('id="sidebarBackdrop"', false)
             ->assertSee('id="mobileSearchOpen"', false)
             ->assertSee('id="mobileSearchClose"', false)
+            ->assertSee('id="themeToggleDrawer"', false)
+            ->assertSee('id="themeToggleMenu"', false)
             ->assertSee('class="mobile-list d-md-none"', false)
             ->assertSee('class="table-wrap d-none d-md-block"', false);
     }
@@ -149,6 +151,14 @@ class ResponsiveAndPaginationTest extends TestCase
                 ->assertOk()
                 ->assertSee('soft-pagination-bar')
                 ->assertSee('Rows per page');
+        }
+
+        foreach (['employees', 'attendance', 'payroll', 'departments', 'expenses'] as $kpiPage) {
+            $this->get('/?page_name=' . $kpiPage)
+                ->assertOk()
+                ->assertSee('soft-kpi-grid')
+                ->assertSee('soft-kpi-top')
+                ->assertDontSee('col-6 col-md-');
         }
 
         $this->get('/?page_name=attendance&view=history')

@@ -53,7 +53,7 @@
             <tbody>
                 @forelse($savedBackups as $backup)
                     <tr>
-                        <td>{{\Carbon\Carbon::createFromTimestamp($backup['modified'])->format('d M Y, h:i A')}}</td>
+                        <td>{{\Carbon\Carbon::createFromTimestamp($backup['modified'], config('app.timezone'))->format('d M Y, h:i A')}}</td>
                         <td><span class="pill">{{$backup['filename']}}</span></td>
                         <td>{{number_format($backup['size']/1024,1)}} KB</td>
                         <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{{route('backup.saved-download',['filename'=>$backup['filename']])}}"><i class="bi bi-download"></i>Download</a></td>

@@ -86,11 +86,11 @@
             @php($bal=$stat['balance'] ?? 0)
             <div class="mobile-record-card">
                 <div class="mobile-record-top">
-                    <div class="min-w-0">
-                        <a class="mobile-record-title d-block text-truncate" href="/?page_name={{$isCustomer?'customer':'supplier'}}&id={{$r->id}}">{{$r->name}}</a>
-                        <div class="mobile-record-sub text-truncate">{{$r->business_name ? $r->business_name . ' · ' : ''}}{{$r->phone ?: 'No phone'}}</div>
+                    <div class="flex-grow-1 min-w-0">
+                        <a class="mobile-record-title d-block" href="/?page_name={{$isCustomer?'customer':'supplier'}}&id={{$r->id}}">{{$r->name}}</a>
+                        <div class="mobile-record-sub">{{$r->business_name ? $r->business_name . ' · ' : ''}}{{$r->phone ?: 'No phone'}}</div>
                     </div>
-                    <span class="pill">{{$r->code}}</span>
+                    <span class="pill flex-shrink-0 text-nowrap tabular-nums">{{$r->code}}</span>
                 </div>
                 <div class="mobile-record-grid">
                     <div>
@@ -103,7 +103,7 @@
                     </div>
                 </div>
                 <div class="mobile-record-actions">
-                    <a class="btn btn-sm btn-outline-primary" href="/?page_name={{$isCustomer?'customer':'supplier'}}&id={{$r->id}}">View account</a>
+                    <a class="btn btn-sm btn-outline-primary w-100" href="/?page_name={{$isCustomer?'customer':'supplier'}}&id={{$r->id}}">View account</a>
                 </div>
             </div>
         @empty

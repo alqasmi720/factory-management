@@ -13,19 +13,11 @@
 </div>
 
 {{-- Payroll Summary KPIs --}}
-<div class="row g-3 mb-4">
-    <div class="col-6 col-md-3">
-        <x-soft.kpi label="This Week's Disbursements" :value="'PKR ' . number_format($currentWeekTotal, 0)" note="Cleared weekly payroll" icon="bi-wallet2" gradient="emerald" />
-    </div>
-    <div class="col-6 col-md-3">
-        <x-soft.kpi label="This Month's Disbursements" :value="'PKR ' . number_format($currentMonthTotal, 0)" note="Cleared monthly payroll" icon="bi-cash-stack" gradient="info" />
-    </div>
-    <div class="col-6 col-md-3">
-        <x-soft.kpi label="Unpaid / Pending Salaries" :value="'PKR ' . number_format($pendingUnpaidTotal, 0)" note="Generated & awaiting payment" icon="bi-clock-history" gradient="amber" :valueClass="$pendingUnpaidTotal > 0 ? 'text-warning' : ''" />
-    </div>
-    <div class="col-6 col-md-3">
-        <x-soft.kpi label="Cumulative Paid Overall" :value="'PKR ' . number_format($totalPaidOverall, 0)" note="Historical payroll records" icon="bi-check-circle-fill" gradient="indigo" valueClass="text-success" />
-    </div>
+<div class="soft-kpi-grid soft-kpi-grid-4">
+    <x-soft.kpi label="This Week's Disbursements" :value="'PKR ' . number_format($currentWeekTotal, 0)" note="Cleared weekly payroll" icon="bi-wallet2" gradient="emerald" />
+    <x-soft.kpi label="This Month's Disbursements" :value="'PKR ' . number_format($currentMonthTotal, 0)" note="Cleared monthly payroll" icon="bi-cash-stack" gradient="info" />
+    <x-soft.kpi label="Unpaid / Pending Salaries" :value="'PKR ' . number_format($pendingUnpaidTotal, 0)" note="Generated & awaiting payment" icon="bi-clock-history" gradient="amber" :valueClass="$pendingUnpaidTotal > 0 ? 'text-warning' : ''" />
+    <x-soft.kpi label="Cumulative Paid Overall" :value="'PKR ' . number_format($totalPaidOverall, 0)" note="Historical payroll records" icon="bi-check-circle-fill" gradient="indigo" valueClass="text-success" />
 </div>
 
 {{-- Filters Card --}}

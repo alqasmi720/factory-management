@@ -6,13 +6,9 @@
     <a class="btn btn-primary" href="/?page_name=new-purchase"><i class="bi bi-plus-lg"></i>Record purchase</a>
 </div>
 
-<div class="row g-3 mb-4">
-    <div class="col-md-6">
-        <x-soft.kpi label="Open purchase value" value="PKR {{number_format($purchaseTotal,2)}}" icon="bi-bag" gradient="info" />
-    </div>
-    <div class="col-md-6">
-        <x-soft.kpi label="Payments recorded" value="PKR {{number_format($supplierPaymentsTotal,2)}}" icon="bi-cash-stack" gradient="emerald" />
-    </div>
+<div class="soft-kpi-grid soft-kpi-grid-2">
+    <x-soft.kpi label="Open purchase value" value="PKR {{number_format($purchaseTotal,2)}}" icon="bi-bag" gradient="info" />
+    <x-soft.kpi label="Payments recorded" value="PKR {{number_format($supplierPaymentsTotal,2)}}" icon="bi-cash-stack" gradient="emerald" />
 </div>
 
 <div class="card">

@@ -15,19 +15,11 @@
 </div>
 
 {{-- KPI Summary Dashboard --}}
-<div class="row g-3 mb-4">
-    <div class="col-6 col-md-3">
-        <x-soft.kpi label="Total Employees" :value="$totalEmployees" note="Total registered personnel" icon="bi-people-fill" gradient="indigo" />
-    </div>
-    <div class="col-6 col-md-3">
-        <x-soft.kpi label="Active Workforce" :value="$activeEmployees" :note="$inactiveEmployees . ' currently inactive'" icon="bi-person-check-fill" gradient="emerald" valueClass="text-success" />
-    </div>
-    <div class="col-6 col-md-3">
-        <x-soft.kpi label="Present Today" :value="$presentToday" :note="$absentToday . ' absent · ' . $notMarkedToday . ' unmarked'" icon="bi-check2-circle" gradient="info" />
-    </div>
-    <div class="col-6 col-md-3">
-        <x-soft.kpi label="Current Week Payroll" :value="'PKR ' . number_format($currentWeekPayroll, 0)" :note="'Month: PKR ' . number_format($currentMonthPayroll, 0)" icon="bi-wallet2" gradient="amber" />
-    </div>
+<div class="soft-kpi-grid soft-kpi-grid-4">
+    <x-soft.kpi label="Total Employees" :value="$totalEmployees" note="Total registered personnel" icon="bi-people-fill" gradient="indigo" />
+    <x-soft.kpi label="Active Workforce" :value="$activeEmployees" :note="$inactiveEmployees . ' currently inactive'" icon="bi-person-check-fill" gradient="emerald" valueClass="text-success" />
+    <x-soft.kpi label="Present Today" :value="$presentToday" :note="$absentToday . ' absent · ' . $notMarkedToday . ' unmarked'" icon="bi-check2-circle" gradient="info" />
+    <x-soft.kpi label="Current Week Payroll" :value="'PKR ' . number_format($currentWeekPayroll, 0)" :note="'Month: PKR ' . number_format($currentMonthPayroll, 0)" icon="bi-wallet2" gradient="amber" />
 </div>
 
 {{-- Search & Filters Card --}}

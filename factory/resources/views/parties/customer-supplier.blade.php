@@ -27,16 +27,10 @@
 @php($paid=$isCustomer?$ledger->customerPayments($record->id):$ledger->supplierPayments($record->id))
 @php($outstanding=$isCustomer?$ledger->customerBalance($record->id):$ledger->supplierBalance($record->id))
 
-<div class="row g-3 mb-4">
-    <div class="col-md-4">
-        <x-soft.kpi label="{{$isCustomer?'Total Billed':'Total Purchases'}}" value="PKR {{number_format($total,2)}}" icon="bi-receipt" gradient="info" />
-    </div>
-    <div class="col-md-4">
-        <x-soft.kpi label="Total Paid" value="PKR {{number_format($paid,2)}}" icon="bi-check2-circle" gradient="emerald" />
-    </div>
-    <div class="col-md-4">
-        <x-soft.kpi label="{{$isCustomer?'Outstanding Balance':'Outstanding Payable'}}" value="PKR {{number_format((float)$outstanding,2)}}" icon="bi-wallet2" gradient="amber" />
-    </div>
+<div class="soft-kpi-grid soft-kpi-grid-3">
+    <x-soft.kpi label="{{$isCustomer?'Total Billed':'Total Purchases'}}" value="PKR {{number_format($total,2)}}" icon="bi-receipt" gradient="info" />
+    <x-soft.kpi label="Total Paid" value="PKR {{number_format($paid,2)}}" icon="bi-check2-circle" gradient="emerald" />
+    <x-soft.kpi label="{{$isCustomer?'Outstanding Balance':'Outstanding Payable'}}" value="PKR {{number_format((float)$outstanding,2)}}" icon="bi-wallet2" gradient="amber" />
 </div>
 
 <div class="row g-4 align-items-start">

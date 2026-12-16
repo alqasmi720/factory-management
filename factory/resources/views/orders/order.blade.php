@@ -18,16 +18,10 @@
 
 @if(auth()->user()->role!=="Operational Staff")
 @php($orderBalance = bccomp((string)$record->total, (string)$paid, 2) > 0 ? bcsub((string)$record->total, (string)$paid, 2) : '0.00')
-<div class="row g-3 mb-4">
-    <div class="col-md-4">
-        <x-soft.kpi label="Order total" value="PKR {{number_format($record->total,2)}}" icon="bi-receipt" gradient="info" />
-    </div>
-    <div class="col-md-4">
-        <x-soft.kpi label="Total paid" value="PKR {{number_format($paid,2)}}" icon="bi-check2-circle" gradient="emerald" />
-    </div>
-    <div class="col-md-4">
-        <x-soft.kpi label="Outstanding" value="PKR {{number_format((float)$orderBalance,2)}}" icon="bi-wallet2" gradient="amber" />
-    </div>
+<div class="soft-kpi-grid soft-kpi-grid-3">
+    <x-soft.kpi label="Order total" value="PKR {{number_format($record->total,2)}}" icon="bi-receipt" gradient="info" />
+    <x-soft.kpi label="Total paid" value="PKR {{number_format($paid,2)}}" icon="bi-check2-circle" gradient="emerald" />
+    <x-soft.kpi label="Outstanding" value="PKR {{number_format((float)$orderBalance,2)}}" icon="bi-wallet2" gradient="amber" />
 </div>
 @endif
 

@@ -15,16 +15,10 @@
     </div>
 </div>
 
-<div class="row g-3 mb-4">
-    <div class="col-md-4">
-        <x-soft.kpi label="Total Products" value="{{ $totalProducts }}" note="Registered in catalog" icon="bi-box-seam" gradient="info" />
-    </div>
-    <div class="col-md-4">
-        <x-soft.kpi label="Active Products" value="{{ $activeProducts }}" note="Selectable in customer orders" icon="bi-check2-circle" gradient="emerald" />
-    </div>
-    <div class="col-md-4">
-        <x-soft.kpi label="Inactive Products" value="{{ $inactiveProducts }}" note="Preserved for historical orders" icon="bi-pause-circle" gradient="amber" />
-    </div>
+<div class="soft-kpi-grid soft-kpi-grid-3">
+    <x-soft.kpi label="Total Products" value="{{ $totalProducts }}" note="Registered in catalog" icon="bi-box-seam" gradient="info" />
+    <x-soft.kpi label="Active Products" value="{{ $activeProducts }}" note="Selectable in customer orders" icon="bi-check2-circle" gradient="emerald" />
+    <x-soft.kpi label="Inactive Products" value="{{ $inactiveProducts }}" note="Preserved for historical orders" icon="bi-pause-circle" gradient="amber" />
 </div>
 
 <div class="card">

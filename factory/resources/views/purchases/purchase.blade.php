@@ -31,16 +31,10 @@
 </div>
 
 @php($purchaseBalance = bccomp((string)$record->total, (string)$paid, 2) > 0 ? bcsub((string)$record->total, (string)$paid, 2) : '0.00')
-<div class="row g-3 mb-4">
-    <div class="col-md-4">
-        <x-soft.kpi label="Purchase total" value="PKR {{number_format((float)$record->total, 2)}}" icon="bi-bag" gradient="info" />
-    </div>
-    <div class="col-md-4">
-        <x-soft.kpi label="Total paid" value="PKR {{number_format((float)$paid, 2)}}" icon="bi-check2-circle" gradient="emerald" />
-    </div>
-    <div class="col-md-4">
-        <x-soft.kpi label="Outstanding" value="PKR {{number_format((float)$purchaseBalance, 2)}}" icon="bi-wallet2" gradient="amber" />
-    </div>
+<div class="soft-kpi-grid soft-kpi-grid-3">
+    <x-soft.kpi label="Purchase total" value="PKR {{number_format((float)$record->total, 2)}}" icon="bi-bag" gradient="info" />
+    <x-soft.kpi label="Total paid" value="PKR {{number_format((float)$paid, 2)}}" icon="bi-check2-circle" gradient="emerald" />
+    <x-soft.kpi label="Outstanding" value="PKR {{number_format((float)$purchaseBalance, 2)}}" icon="bi-wallet2" gradient="amber" />
 </div>
 
 <div class="row g-4 align-items-start">

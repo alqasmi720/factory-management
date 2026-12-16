@@ -13,16 +13,10 @@
     </div>
 </div>
 
-<div class="row g-3 mb-4">
-    <div class="col-6 col-md-4">
-        <x-soft.kpi label="Total Departments" value="{{ $departments->count() }}" note="Factory operating divisions" icon="bi-diagram-3" gradient="info" />
-    </div>
-    <div class="col-6 col-md-4">
-        <x-soft.kpi label="Total Assigned Staff" value="{{ $departments->sum('employees_count') }}" note="Employees in departments" icon="bi-people" gradient="emerald" />
-    </div>
-    <div class="col-12 col-md-4">
-        <x-soft.kpi label="Unassigned Staff" value="{{ $unassignedCount ?? 0 }}" note="Staff without department" icon="bi-person-dash" gradient="amber" />
-    </div>
+<div class="soft-kpi-grid soft-kpi-grid-3">
+    <x-soft.kpi label="Total Departments" value="{{ $departments->count() }}" note="Factory operating divisions" icon="bi-diagram-3" gradient="info" />
+    <x-soft.kpi label="Total Assigned Staff" value="{{ $departments->sum('employees_count') }}" note="Employees in departments" icon="bi-people" gradient="emerald" />
+    <x-soft.kpi label="Unassigned Staff" value="{{ $unassignedCount ?? 0 }}" note="Staff without department" icon="bi-person-dash" gradient="amber" />
 </div>
 
 <div class="card">
