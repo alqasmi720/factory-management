@@ -12,10 +12,11 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use App\Services\EmployeeAdvanceService;
 
 class PayrollController extends Controller
 {
-    public function generate(Request $request, AuditLogger $audit, DocumentNumber $numbers)
+    public function generate(Request $request, AuditLogger $audit, DocumentNumber $numbers, EmployeeAdvanceService $advanceService)
     {
         $validated = $request->validate([
             'employee_id' => 'required|string', // numeric employee id or 'all'
@@ -25,6 +26,9 @@ class PayrollController extends Controller
             'bonuses' => 'nullable|numeric|min:0|max:999999999999.99|decimal:0,2',
             'deductions' => 'nullable|numeric|min:0|max:999999999999.99|decimal:0,2',
             'notes' => 'nullable|string|max:1000',
+            'advance_deductions' => 'nullable|array',
+            'advance_deductions.*.advance_id' => 'nullable|integer|min:1',
+            'advance_deductions.*.amount' => 'nullable|numeric|min:0.01|max:999999999999.99|decimal:0,2',
         ]);
 
         $periodType = $validated['period_type'];
@@ -32,6 +36,10 @@ class PayrollController extends Controller
         $end = Carbon::parse($validated['period_end'])->endOfDay();
         $bonuses = number_format((float)($validated['bonuses'] ?? 0), 2, '.', '');
         $deductions = number_format((float)($validated['deductions'] ?? 0), 2, '.', '');
+        $advanceItems = $validated['advance_deductions'] ?? [];
+        if ($validated['employee_id'] === 'all' && count($advanceItems) > 0) {
+            return back()->withErrors(['advance_deductions' => 'Select one employee when applying advance deductions.']);
+        }
 
         if ($validated['employee_id'] === 'all') {
             $employees = Employee::where('status', 'active')
@@ -52,11 +60,12 @@ class PayrollController extends Controller
 
         $generatedCount = 0;
 
-        DB::transaction(function () use ($employees, $periodType, $start, $end, $bonuses, $deductions, $validated, $numbers, &$generatedCount) {
+        DB::transaction(function () use ($employees, $periodType, $start, $end, $bonuses, $deductions, $advanceItems, $validated, $numbers, &$generatedCount, $advanceService) {
             foreach ($employees as $employee) {
                 $existing = Payroll::where('employee_id', $employee->id)
                     ->whereDate('period_start', $start->toDateString())
                     ->whereDate('period_end', $end->toDateString())
+                    ->where('status', '!=', 'Cancelled')
                     ->lockForUpdate()
                     ->first();
 
@@ -93,11 +102,17 @@ class PayrollController extends Controller
                         'basic_pay' => $basicPay,
                         'bonuses' => $bonuses,
                         'deductions' => $deductions,
-                        'net_pay' => $netPay,
+                        'advance_deductions' => (string) $payroll->advance_deductions,
                         'attendance_summary' => $attendanceSummary,
                         'notes' => $validated['notes'] ?? $existing->notes,
                     ]);
                     $payroll = $existing;
+                    $advanceService->syncPayrollDeductions($payroll, $advanceItems);
+                    $netPay = bcsub(bcsub(bcadd($basicPay, $bonuses, 2), $deductions, 2), (string) $payroll->advance_deductions, 2);
+                    if (bccomp($netPay, '0.00', 2) < 0) {
+                        $netPay = '0.00';
+                    }
+                    $payroll->update(['net_pay' => $netPay]);
                 } else {
                     $payrollNumber = $numbers->next('payroll', 'PAY');
 
@@ -118,6 +133,12 @@ class PayrollController extends Controller
                         'notes' => $validated['notes'] ?? null,
                         'generated_by' => auth()->id(),
                     ]);
+                    $advanceService->syncPayrollDeductions($payroll, $advanceItems);
+                    $netPay = bcsub(bcsub(bcadd($basicPay, $bonuses, 2), $deductions, 2), (string) $payroll->advance_deductions, 2);
+                    if (bccomp($netPay, '0.00', 2) < 0) {
+                        $netPay = '0.00';
+                    }
+                    $payroll->update(['net_pay' => $netPay]);
 
                     $employee->recordHistory(
                         'payroll_generated',
@@ -226,6 +247,7 @@ class PayrollController extends Controller
 
             DB::table('employee_payments')->insert([
                 'employee_id' => $payroll->employee_id,
+                'payroll_id' => $payroll->id,
                 'paid_at' => $validated['paid_at'],
                 'amount' => $payroll->net_pay,
                 'notes' => 'Payroll: ' . $payroll->payroll_number . (!empty($validated['notes']) ? ' - ' . $validated['notes'] : ''),
@@ -249,6 +271,209 @@ class PayrollController extends Controller
         ]);
 
         return back()->with('success', "Payroll {$payroll->payroll_number} marked as Paid.");
+    }
+
+    public function edit(Request $request, int $id, AuditLogger $audit, EmployeeAdvanceService $advanceService)
+    {
+        abort_unless(in_array(auth()->user()->role, ['Administrator / Owner', 'Manager', 'Accounts Staff']), 403);
+        $validated = $request->validate([
+            'basic_pay' => 'required|numeric|min:0|max:999999999999.99|decimal:0,2',
+            'bonuses' => 'nullable|numeric|min:0|max:999999999999.99|decimal:0,2',
+            'deductions' => 'nullable|numeric|min:0|max:999999999999.99|decimal:0,2',
+            'notes' => 'nullable|string|max:1000',
+            'advance_deductions' => 'nullable|array',
+            'advance_deductions.*.advance_id' => 'nullable|integer|min:1',
+            'advance_deductions.*.amount' => 'nullable|numeric|min:0.01|max:999999999999.99|decimal:0,2',
+        ]);
+
+        $payroll = DB::transaction(function () use ($id, $validated, $audit, $advanceService) {
+            $payroll = Payroll::with('employee')->whereKey($id)->lockForUpdate()->firstOrFail();
+            abort_if($payroll->status === 'Cancelled', 422, 'Restore the archived payroll before editing it.');
+
+            $before = [
+                'basic_pay' => $payroll->basic_pay,
+                'bonuses' => $payroll->bonuses,
+                'deductions' => $payroll->deductions,
+                'advance_deductions' => $payroll->advance_deductions,
+                'net_pay' => $payroll->net_pay,
+            ];
+
+            $basic = number_format((float) $validated['basic_pay'], 2, '.', '');
+            $bonuses = number_format((float) ($validated['bonuses'] ?? 0), 2, '.', '');
+            $deductions = number_format((float) ($validated['deductions'] ?? 0), 2, '.', '');
+
+            $payroll->update([
+                'basic_pay' => $basic,
+                'bonuses' => $bonuses,
+                'deductions' => $deductions,
+                'notes' => $validated['notes'] ?? $payroll->notes,
+            ]);
+
+            $advanceService->syncPayrollDeductions($payroll, $validated['advance_deductions'] ?? []);
+            $net = bcsub(bcsub(bcadd($basic, $bonuses, 2), $deductions, 2), (string) $payroll->advance_deductions, 2);
+            if (bccomp($net, '0.00', 2) < 0) {
+                $net = '0.00';
+            }
+            $payroll->update(['net_pay' => $net]);
+
+            if ($payroll->payment_status === 'Paid') {
+                DB::table('employee_payments')
+                    ->where('payroll_id', $payroll->id)
+                    ->whereNull('voided_at')
+                    ->update([
+                        'voided_at' => now(),
+                        'voided_by' => auth()->id(),
+                        'void_reason' => "Salary corrected by payroll edit {$payroll->payroll_number}",
+                        'updated_at' => now(),
+                    ]);
+
+                DB::table('employee_payments')->insert([
+                    'employee_id' => $payroll->employee_id,
+                    'payroll_id' => $payroll->id,
+                    'paid_at' => $payroll->paid_at?->toDateString() ?? now()->toDateString(),
+                    'amount' => $net,
+                    'notes' => 'Corrected payroll: ' . $payroll->payroll_number,
+                    'recorded_by' => auth()->id(),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+
+            $payslip = Payslip::where('payroll_id', $payroll->id)->lockForUpdate()->first();
+            if ($payslip) {
+                $summary = $payslip->summary_data ?? [];
+                $summary['basic_pay'] = $basic;
+                $summary['bonuses'] = $bonuses;
+                $summary['deductions'] = $deductions;
+                $summary['advance_deductions'] = (string) $payroll->advance_deductions;
+                $summary['net_pay'] = $net;
+                $payslip->summary_data = $summary;
+                $payslip->save();
+            }
+
+            $payroll->employee->recordHistory(
+                'payroll_edited',
+                'Payroll Edited',
+                "Payroll {$payroll->payroll_number} was edited. Net pay changed to PKR " . number_format((float) $net, 2) . '.'
+            );
+
+            $audit->record('payroll_edited', 'payroll', $payroll->id, $before, [
+                'basic_pay' => $basic,
+                'bonuses' => $bonuses,
+                'deductions' => $deductions,
+                'advance_deductions' => (string) $payroll->advance_deductions,
+                'net_pay' => $net,
+            ]);
+            return $payroll;
+        });
+
+        return back()->with('success', "Payroll {$payroll->payroll_number} updated.");
+    }
+
+    public function cancel(Request $request, int $id, AuditLogger $audit, EmployeeAdvanceService $advanceService)
+    {
+        abort_unless(in_array(auth()->user()->role, ['Administrator / Owner', 'Manager', 'Accounts Staff']), 403);
+        $validated = $request->validate([
+            'cancellation_reason' => 'required|string|min:3|max:1000',
+        ]);
+
+        $payroll = DB::transaction(function () use ($id, $validated, $audit, $advanceService) {
+            $payroll = Payroll::with('employee')->whereKey($id)->lockForUpdate()->firstOrFail();
+            abort_if($payroll->status === 'Cancelled', 422, 'This payroll is already cancelled.');
+
+            $before = [
+                'status' => $payroll->status,
+                'payment_status' => $payroll->payment_status,
+                'net_pay' => $payroll->net_pay,
+            ];
+
+            $advanceService->reversePayrollDeductions($payroll, "Payroll {$payroll->payroll_number} cancelled");
+
+            if ($payroll->payment_status === 'Paid') {
+                DB::table('employee_payments')
+                    ->where('payroll_id', $payroll->id)
+                    ->whereNull('voided_at')
+                    ->update([
+                        'voided_at' => now(),
+                        'voided_by' => auth()->id(),
+                        'void_reason' => 'Payroll cancelled: ' . $validated['cancellation_reason'],
+                        'updated_at' => now(),
+                    ]);
+            }
+
+            $payroll->update([
+                'status' => 'Cancelled',
+                'payment_status' => 'Cancelled',
+                'cancelled_at' => now(),
+                'cancelled_by' => auth()->id(),
+                'cancellation_reason' => $validated['cancellation_reason'],
+                'previous_status' => $before['status'],
+                'previous_payment_status' => $before['payment_status'],
+                'archived_at' => now(),
+            ]);
+
+            $payroll->employee->recordHistory(
+                'payroll_cancelled',
+                'Payroll Cancelled',
+                "Payroll {$payroll->payroll_number} was cancelled. Reason: " . $validated['cancellation_reason']
+            );
+
+            $audit->record('payroll_cancelled', 'payroll', $payroll->id, $before, [
+                'status' => 'Cancelled',
+                'payment_status' => 'Cancelled',
+                'cancellation_reason' => $validated['cancellation_reason'],
+            ]);
+            return $payroll;
+        });
+
+        return back()->with('success', "Payroll {$payroll->payroll_number} cancelled and archived.");
+    }
+
+    public function restore(int $id, AuditLogger $audit, EmployeeAdvanceService $advanceService)
+    {
+        abort_unless(in_array(auth()->user()->role, ['Administrator / Owner', 'Manager', 'Accounts Staff']), 403);
+        $payroll = DB::transaction(function () use ($id, $audit, $advanceService) {
+            $payroll = Payroll::with('employee')->whereKey($id)->lockForUpdate()->firstOrFail();
+            abort_unless($payroll->status === 'Cancelled', 422, 'Only cancelled payroll records can be restored.');
+
+            $advanceService->restorePayrollDeductions($payroll);
+
+            $previousStatus = $payroll->previous_status ?: 'Generated';
+            $previousPaymentStatus = $payroll->previous_payment_status ?: 'Unpaid';
+
+            if ($previousPaymentStatus === 'Paid') {
+                DB::table('employee_payments')
+                    ->where('payroll_id', $payroll->id)
+                    ->whereNotNull('voided_at')
+                    ->update([
+                        'voided_at' => null,
+                        'voided_by' => null,
+                        'void_reason' => null,
+                        'updated_at' => now(),
+                    ]);
+            }
+
+            $payroll->update([
+                'status' => $previousStatus,
+                'payment_status' => $previousPaymentStatus,
+                'cancelled_at' => null,
+                'cancelled_by' => null,
+                'cancellation_reason' => null,
+                'archived_at' => null,
+            ]);
+
+            $payroll->employee->recordHistory(
+                'payroll_restored',
+                'Payroll Restored',
+                "Payroll {$payroll->payroll_number} was restored to {$previousStatus} / {$previousPaymentStatus}."
+            );
+            $audit->record('payroll_restored', 'payroll', $payroll->id, ['status' => 'Cancelled'], [
+                'status' => $previousStatus,
+                'payment_status' => $previousPaymentStatus,
+            ]);
+            return $payroll;
+        });
+        return back()->with('success', "Payroll {$payroll->payroll_number} restored.");
     }
 
     public function viewPayslip(int $id)
@@ -285,7 +510,8 @@ class PayrollController extends Controller
             $empFilter = $request->query('employee_id');
             $deptFilter = $request->query('department_id');
 
-            $payrollQuery = \App\Models\Payroll::with(['employee.department', 'payslip', 'paidBy'])
+            $payrollQuery = \App\Models\Payroll::with(['employee.department', 'payslip', 'paidBy', 'advanceTransactions.advance'])
+                ->where('status', '!=', 'Cancelled')
                 ->when($periodType, fn($q, $pt) => $q->where('period_type', $pt))
                 ->when($status, fn($q, $st) => $q->where('payment_status', $st))
                 ->when($empFilter, fn($q, $eid) => $q->where('employee_id', $eid))
@@ -299,17 +525,33 @@ class PayrollController extends Controller
             $data['activeEmployees'] = \App\Models\Employee::where('status', 'active')->orderBy('name')->get();
 
             $data['currentWeekTotal'] = (float)\App\Models\Payroll::where('payment_status', 'Paid')
+                ->where('status', '!=', 'Cancelled')
                 ->whereDate('paid_at', '>=', now()->startOfWeek())
                 ->whereDate('paid_at', '<=', now()->endOfWeek())
                 ->sum('net_pay');
 
             $data['currentMonthTotal'] = (float)\App\Models\Payroll::where('payment_status', 'Paid')
+                ->where('status', '!=', 'Cancelled')
                 ->whereDate('paid_at', '>=', now()->startOfMonth())
                 ->whereDate('paid_at', '<=', now()->endOfMonth())
                 ->sum('net_pay');
 
-            $data['pendingUnpaidTotal'] = (float)\App\Models\Payroll::where('payment_status', 'Unpaid')->sum('net_pay');
-            $data['totalPaidOverall'] = (float)\App\Models\Payroll::where('payment_status', 'Paid')->sum('net_pay');
+            $data['pendingUnpaidTotal'] = (float)\App\Models\Payroll::where('payment_status', 'Unpaid')->where('status', '!=', 'Cancelled')->sum('net_pay');
+            $data['totalPaidOverall'] = (float)\App\Models\Payroll::where('payment_status', 'Paid')->where('status', '!=', 'Cancelled')->sum('net_pay');
+            $data['outstandingAdvanceTotal'] = (float)\App\Models\EmployeeAdvance::whereNull('cancelled_at')->sum('remaining_balance');
+            $data['activePayrollAdvances'] = \App\Models\EmployeeAdvance::with('employee')
+                ->whereNull('cancelled_at')
+                ->orderBy('employee_id')
+                ->orderByDesc('advance_date')
+                ->get();
+        }
+        if ($page === 'archived-payroll') {
+            abort_unless(in_array($request->user()->role, ['Administrator / Owner', 'Manager', 'Accounts Staff']), 403);
+            $data['archivedPayrolls'] = \App\Models\Payroll::with(['employee.department', 'payslip', 'cancelledBy', 'generatedBy', 'paidBy'])
+                ->where('status', 'Cancelled')
+                ->latest('cancelled_at')
+                ->paginate(\App\Support\Pagination::perPage($request))
+                ->withQueryString();
         }
         return $data;
     }

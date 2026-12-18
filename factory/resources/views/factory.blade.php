@@ -30,6 +30,8 @@
                 ['employees','Employees','bi-people'],
                 ['attendance','Attendance','bi-calendar-check'],
                 ['payroll','Payroll','bi-cash-stack'],
+                ['employee-advances','Employee Advances','bi-wallet2'],
+                ['archived-payroll','Archived Payroll','bi-archive'],
                 ['departments','Departments','bi-diagram-3'],
             ]],
             ['Administration',[['audit','Audit history','bi-clock-history'],['imports','Opening balances / Import','bi-upload'],['backup','Backup & restore','bi-database-down'],['users','User Management','bi-person-gear'],['settings','Settings','bi-sliders']]],
@@ -47,7 +49,7 @@
         @foreach($navGroups as [$group,$links])
             @php($visibleLinks = collect($links)->filter(fn($item) =>
                 (!in_array($item[0],['users','settings','audit','imports','backup']) || auth()->user()->role==='Administrator / Owner')
-                && (!in_array($item[0],['products','reports','transactions','purchases','expenses','customers','suppliers','departments','payroll']) || auth()->user()->role!=='Operational Staff')
+                && (!in_array($item[0],['products','reports','transactions','purchases','expenses','customers','suppliers','departments','payroll','employee-advances','archived-payroll']) || auth()->user()->role!=='Operational Staff')
                 && (!in_array($item[0],['departments']) || auth()->user()->role!=='Accounts Staff')
             ))
             @if($visibleLinks->isNotEmpty())
@@ -115,6 +117,8 @@
         'employee' => ['Employees', $employee->name ?? 'Employee Profile'],
         'attendance' => ['People', 'Attendance'],
         'payroll' => ['People', 'Payroll'],
+        'employee-advances' => ['People', 'Employee Advances'],
+        'archived-payroll' => ['People', 'Archived Payroll'],
         'departments' => ['People', 'Departments'],
         'audit' => ['Administration', 'Audit History'],
         'imports' => ['Administration', 'CSV Import'],
@@ -199,6 +203,10 @@
                 @include('hr.attendance')
             @elseif($page==='payroll')
                 @include('hr.payroll')
+            @elseif($page==='employee-advances')
+                @include('hr.employee-advances')
+            @elseif($page==='archived-payroll')
+                @include('hr.archived-payroll')
             @elseif($page==='departments')
                 @include('hr.departments')
             @elseif($page==='expenses')

@@ -24,6 +24,8 @@
 
     $grossPay = (float) $payroll->basic_pay + (float) $payroll->bonuses;
     $deductionsAbs = abs((float) $payroll->deductions);
+    $advanceDeductionsAbs = abs((float) $payroll->advance_deductions);
+    $totalDeductions = $deductionsAbs + $advanceDeductionsAbs;
     $isPaid = strcasecmp((string) $payroll->payment_status, 'Paid') === 0;
 
     $phonePath = 'M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.07 21 3 13.93 3 5a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.46.57 3.58a1 1 0 01-.24 1.01l-2.21 2.2z';
@@ -454,11 +456,21 @@
                     @if($payroll->deductions != 0)
                         <tr>
                             <td>
-                                <div class="ps-item-title">Deductions / Advances</div>
-                                <div class="ps-item-sub">Salary advances or deductions</div>
+                                <div class="ps-item-title">Other Deductions</div>
+                                <div class="ps-item-sub">Salary deductions</div>
                             </td>
                             <td class="type" style="color:#c62828; font-weight:bold;">Deduction</td>
                             <td class="num" style="color:#c62828; font-weight:bold;">- {{ number_format($deductionsAbs, 2) }}</td>
+                        </tr>
+                    @endif
+                    @if($advanceDeductionsAbs > 0)
+                        <tr>
+                            <td>
+                                <div class="ps-item-title">Employee Advance Deduction</div>
+                                <div class="ps-item-sub">Deducted against outstanding employee advance</div>
+                            </td>
+                            <td class="type" style="color:#c62828; font-weight:bold;">Advance</td>
+                            <td class="num" style="color:#c62828; font-weight:bold;">- {{ number_format($advanceDeductionsAbs, 2) }}</td>
                         </tr>
                     @endif
                 </tbody>
@@ -484,7 +496,7 @@
                     </tr>
                     <tr>
                         <td class="ps-muted">Total Deductions</td>
-                        <td class="val" style="color:#c62828;">- {{ $currency }} {{ number_format($deductionsAbs, 2) }}</td>
+                        <td class="val" style="color:#c62828;">- {{ $currency }} {{ number_format($totalDeductions, 2) }}</td>
                     </tr>
                     <tr class="ps-net-row">
                         <td>NET PAYABLE</td>

@@ -232,26 +232,30 @@ class EmployeeController extends Controller
             $data['notMarkedToday'] = max(0, $data['activeEmployees'] - $markedCount);
 
             $data['currentWeekPayroll'] = (float)\App\Models\Payroll::where('payment_status', 'Paid')
+                ->where('status', '!=', 'Cancelled')
                 ->whereDate('paid_at', '>=', now()->startOfWeek())
                 ->whereDate('paid_at', '<=', now()->endOfWeek())
                 ->sum('net_pay') + (float)DB::table('employee_payments')
                 ->whereDate('paid_at', '>=', now()->startOfWeek())
                 ->whereDate('paid_at', '<=', now()->endOfWeek())
+                ->whereNull('voided_at')
                 ->whereNotExists(function($q) {
                     $q->select(DB::raw(1))->from('payrolls')->whereColumn('payrolls.employee_id', 'employee_payments.employee_id')->whereDate('payrolls.paid_at', 'employee_payments.paid_at');
                 })->sum('amount');
 
             $data['currentMonthPayroll'] = (float)\App\Models\Payroll::where('payment_status', 'Paid')
+                ->where('status', '!=', 'Cancelled')
                 ->whereDate('paid_at', '>=', now()->startOfMonth())
                 ->whereDate('paid_at', '<=', now()->endOfMonth())
                 ->sum('net_pay') + (float)DB::table('employee_payments')
                 ->whereDate('paid_at', '>=', now()->startOfMonth())
                 ->whereDate('paid_at', '<=', now()->endOfMonth())
+                ->whereNull('voided_at')
                 ->whereNotExists(function($q) {
                     $q->select(DB::raw(1))->from('payrolls')->whereColumn('payrolls.employee_id', 'employee_payments.employee_id')->whereDate('payrolls.paid_at', 'employee_payments.paid_at');
                 })->sum('amount');
 
-            $data['employeePayments'] = DB::table('employee_payments')->join('employees','employees.id','=','employee_payments.employee_id')->select('employee_payments.*','employees.name as employee')->whereDate('paid_at','>=',now()->startOfWeek())->whereDate('paid_at','<=',now()->endOfWeek())->latest('paid_at')->limit(30)->get();
+            $data['employeePayments'] = DB::table('employee_payments')->join('employees','employees.id','=','employee_payments.employee_id')->select('employee_payments.*','employees.name as employee')->whereNull('employee_payments.voided_at')->whereDate('paid_at','>=',now()->startOfWeek())->whereDate('paid_at','<=',now()->endOfWeek())->latest('paid_at')->limit(30)->get();
             $data['paidThisWeek'] = $data['currentWeekPayroll'];
 
             $nextId = (int)DB::table('employees')->max('id') + 1;
@@ -293,6 +297,7 @@ class EmployeeController extends Controller
             } elseif ($tab === 'payroll') {
                 $data['employeePayrolls'] = \App\Models\Payroll::with('payslip')
                     ->where('employee_id', $employee->id)
+                    ->where('status', '!=', 'Cancelled')
                     ->latest('period_start')
                     ->get();
                 $data['totalPaidToEmployee'] = $data['employeePayrolls']->where('payment_status', 'Paid')->sum('net_pay');

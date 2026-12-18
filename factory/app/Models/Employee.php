@@ -94,6 +94,16 @@ class Employee extends Model
         return $this->hasMany(Payslip::class);
     }
 
+    public function advances(): HasMany
+    {
+        return $this->hasMany(EmployeeAdvance::class)->latest('advance_date');
+    }
+
+    public function advanceTransactions(): HasMany
+    {
+        return $this->hasMany(EmployeeAdvanceTransaction::class)->latest();
+    }
+
     public function histories(): HasMany
     {
         return $this->hasMany(EmployeeHistory::class)->orderByDesc('created_at');

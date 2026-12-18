@@ -7,6 +7,8 @@ use App\Models\Employee;
 use App\Models\EmployeeAttendance;
 use App\Models\Payroll;
 use App\Models\Payslip;
+use App\Models\EmployeeAdvance;
+use App\Models\EmployeeAdvanceTransaction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -655,5 +657,155 @@ class EmployeeManagementTest extends TestCase
             strrpos($empHtml, '</table>'),
             strpos($empHtml, 'id="markPaidModal_' . $payroll->id . '"')
         );
+    }
+
+    public function test_employee_advance_payroll_edit_cancel_restore_and_duplicate_prevention(): void
+    {
+        $owner = User::factory()->create(['role' => 'Administrator / Owner']);
+        $this->actingAs($owner);
+        $employee = Employee::create([
+            'employee_code' => 'EMP-ADV-1',
+            'name' => 'Advance Test Employee',
+            'status' => 'active',
+            'pay_type' => 'monthly',
+            'pay_amount' => '30000.00',
+        ]);
+
+        $this->post(route('employee-advances.store'), [
+            'employee_id' => $employee->id,
+            'amount' => '30000.00',
+            'advance_date' => '2026-12-01',
+            'description' => 'Test salary advance',
+        ])->assertRedirect('/?page_name=employee-advances');
+
+        $advance = EmployeeAdvance::where('employee_id', $employee->id)->firstOrFail();
+        $this->assertSame('30000.00', (string) $advance->remaining_balance);
+
+        $advancesHtml = $this->get('/?page_name=employee-advances&employee_id=' . $employee->id)
+            ->assertOk()
+            ->assertSee('mobile-list d-md-none')
+            ->assertSee('Advance History')
+            ->assertSee('ADV-');
+
+        $this->post(route('payroll.generate'), [
+            'employee_id' => (string) $employee->id,
+            'period_type' => 'monthly',
+            'period_start' => '2026-12-01',
+            'period_end' => '2026-12-31',
+            'bonuses' => '0',
+            'deductions' => '0',
+            'advance_deductions' => [['advance_id' => $advance->id, 'amount' => '5000.00']],
+        ])->assertRedirect('/?page_name=payroll');
+
+        $first = Payroll::where('employee_id', $employee->id)->firstOrFail();
+        $advance->refresh();
+        $this->assertSame('5000.00', (string) $advance->total_deducted);
+        $this->assertSame('25000.00', (string) $advance->remaining_balance);
+        $this->assertSame('25000.00', (string) $first->net_pay);
+
+        $this->post(route('payroll.generate'), [
+            'employee_id' => (string) $employee->id,
+            'period_type' => 'monthly',
+            'period_start' => '2027-01-01',
+            'period_end' => '2027-01-31',
+            'bonuses' => '0',
+            'deductions' => '0',
+            'advance_deductions' => [['advance_id' => $advance->id, 'amount' => '5000.00']],
+        ]);
+
+        $second = Payroll::where('employee_id', $employee->id)
+            ->whereDate('period_start', '2027-01-01')
+            ->firstOrFail();
+        $advance->refresh();
+        $this->assertSame('10000.00', (string) $advance->total_deducted);
+        $this->assertSame('20000.00', (string) $advance->remaining_balance);
+        $this->assertSame(2, EmployeeAdvanceTransaction::where('advance_id', $advance->id)->where('transaction_type', 'Deduction')->whereNull('reversed_at')->count());
+
+        $this->post(route('payroll.edit', $first->id), [
+            'basic_pay' => '30000.00',
+            'bonuses' => '0',
+            'deductions' => '0',
+            'advance_deductions' => [['advance_id' => $advance->id, 'amount' => '3000.00']],
+            'notes' => 'Edited advance deduction',
+        ])->assertRedirect();
+        $advance->refresh();
+        $this->assertSame('8000.00', (string) $advance->total_deducted);
+        $this->assertSame('22000.00', (string) $advance->remaining_balance);
+
+        $this->post(route('payroll.cancel', $second->id), [
+            'cancellation_reason' => 'Duplicate payroll period correction',
+        ])->assertRedirect();
+        $advance->refresh();
+        $second->refresh();
+        $this->assertSame('Cancelled', $second->status);
+        $this->assertSame('3000.00', (string) $advance->total_deducted);
+        $this->assertSame('27000.00', (string) $advance->remaining_balance);
+
+        $this->post(route('payroll.restore', $second->id))->assertRedirect();
+        $advance->refresh();
+        $second->refresh();
+        $this->assertSame('8000.00', (string) $advance->total_deducted);
+        $this->assertSame('22000.00', (string) $advance->remaining_balance);
+        $this->assertSame('Unpaid', $second->payment_status);
+    }
+
+    public function test_fully_repaid_and_paid_payroll_cancellation_are_correctly_tracked(): void
+    {
+        $owner = User::factory()->create(['role' => 'Administrator / Owner']);
+        $this->actingAs($owner);
+        $employee = Employee::create([
+            'employee_code' => 'EMP-ADV-2',
+            'name' => 'Full Repayment Employee',
+            'status' => 'active',
+            'pay_type' => 'monthly',
+            'pay_amount' => '30000.00',
+        ]);
+        $advance = EmployeeAdvance::create([
+            'advance_number' => 'ADV-TEST-FULL',
+            'employee_id' => $employee->id,
+            'amount' => '30000.00',
+            'total_deducted' => '0.00',
+            'remaining_balance' => '30000.00',
+            'advance_date' => today(),
+            'status' => 'Outstanding',
+            'created_by' => $owner->id,
+        ]);
+
+        $this->post(route('payroll.generate'), [
+            'employee_id' => (string) $employee->id,
+            'period_type' => 'monthly',
+            'period_start' => '2026-12-01',
+            'period_end' => '2026-12-31',
+            'bonuses' => '0',
+            'deductions' => '0',
+            'advance_deductions' => [['advance_id' => $advance->id, 'amount' => '30000.00']],
+        ]);
+        $payroll = Payroll::where('employee_id', $employee->id)->firstOrFail();
+        $advance->refresh();
+        $this->assertSame('Fully Repaid', $advance->status);
+        $this->assertSame('0.00', (string) $advance->remaining_balance);
+
+        $this->post(route('payroll.paid', $payroll->id), [
+            'paid_at' => today()->toDateString(),
+            'payment_method' => 'Cash',
+            'notes' => 'Paid before cancellation test',
+        ]);
+        $this->assertDatabaseHas('employee_payments', [
+            'payroll_id' => $payroll->id,
+            'employee_id' => $employee->id,
+        ]);
+
+        $this->post(route('payroll.cancel', $payroll->id), [
+            'cancellation_reason' => 'Paid payroll financial correction test',
+        ]);
+        $advance->refresh();
+        $this->assertSame('Outstanding', $advance->status);
+        $this->assertSame('30000.00', (string) $advance->remaining_balance);
+        $this->assertNotNull(DB::table('employee_payments')->where('payroll_id', $payroll->id)->value('voided_at'));
+
+        $this->post(route('payroll.restore', $payroll->id));
+        $advance->refresh();
+        $this->assertSame('Fully Repaid', $advance->status);
+        $this->assertNull(DB::table('employee_payments')->where('payroll_id', $payroll->id)->value('voided_at'));
     }
 }

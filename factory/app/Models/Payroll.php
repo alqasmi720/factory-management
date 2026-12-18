@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Payroll extends Model
 {
@@ -20,6 +21,7 @@ class Payroll extends Model
         'basic_pay',
         'bonuses',
         'deductions',
+        'advance_deductions',
         'net_pay',
         'status',
         'payment_status',
@@ -29,6 +31,12 @@ class Payroll extends Model
         'paid_at',
         'generated_by',
         'paid_by',
+        'cancelled_at',
+        'cancelled_by',
+        'cancellation_reason',
+        'previous_status',
+        'previous_payment_status',
+        'archived_at',
     ];
 
     protected $casts = [
@@ -37,8 +45,11 @@ class Payroll extends Model
         'basic_pay' => 'decimal:2',
         'bonuses' => 'decimal:2',
         'deductions' => 'decimal:2',
+        'advance_deductions' => 'decimal:2',
         'net_pay' => 'decimal:2',
         'paid_at' => 'datetime',
+        'cancelled_at' => 'datetime',
+        'archived_at' => 'datetime',
         'attendance_summary' => 'array',
     ];
 
@@ -60,5 +71,15 @@ class Payroll extends Model
     public function paidBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'paid_by');
+    }
+
+    public function cancelledBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cancelled_by');
+    }
+
+    public function advanceTransactions(): HasMany
+    {
+        return $this->hasMany(EmployeeAdvanceTransaction::class, 'payroll_id');
     }
 }

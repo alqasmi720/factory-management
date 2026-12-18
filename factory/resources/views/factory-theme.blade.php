@@ -590,6 +590,9 @@ body.dark-mode .bg-light { background-color: #0F172A !important; color: var(--so
 body.dark-mode .text-dark { color: #F1F5F9 !important; }
 
 /* Responsive */
+@media (min-width: 1024px) {
+    .sidebar-close { display: none !important; }
+}
 @media (max-width: 1200px) {
     .dashboard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .queue-grid, .analytics-grid { grid-template-columns: 1fr; }
@@ -648,6 +651,81 @@ body.dark-mode .text-dark { color: #F1F5F9 !important; }
     .content { max-width: none; padding: 0; }
     .card, .panel-card, .dashboard-kpi { box-shadow: none !important; border: 1px solid #E5E7EB !important; }
 }
+
+.payroll-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+    }
+
+    .payroll-actions .pa-btn {
+        all: unset;
+        box-sizing: border-box;
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 5px !important;
+        padding: 5px 9px !important;
+        border-radius: 7px !important;
+        border: 1px solid transparent !important;
+        font-size: 11.5px !important;
+        font-weight: 600 !important;
+        line-height: 1 !important;
+        white-space: nowrap !important;
+        cursor: pointer !important;
+        text-decoration: none !important;
+        transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .payroll-actions .pa-svg {
+        width: 13px;
+        height: 13px;
+        flex: 0 0 13px;
+        display: block;
+    }
+
+    .payroll-actions .pa-neutral {
+        background: #f8fafc !important;
+        color: #334155 !important;
+        border-color: #cbd5e1 !important;
+    }
+    .payroll-actions .pa-neutral:hover {
+        background: #eef2f6 !important;
+        color: #0f172a !important;
+    }
+
+    .payroll-actions .pa-success {
+        background: #ecfdf5 !important;
+        color: #047857 !important;
+        border-color: #a7f3d0 !important;
+    }
+    .payroll-actions .pa-success:hover {
+        background: #059669 !important;
+        border-color: #059669 !important;
+        color: #ffffff !important;
+    }
+
+    .payroll-actions .pa-primary {
+        background: #f5f3ff !important;
+        color: #6d28d9 !important;
+        border-color: #ddd6fe !important;
+    }
+    .payroll-actions .pa-primary:hover {
+        background: #7c3aed !important;
+        border-color: #7c3aed !important;
+        color: #ffffff !important;
+    }
+
+    .payroll-actions .pa-danger {
+        background: #fef2f2 !important;
+        color: #b91c1c !important;
+        border-color: #fecaca !important;
+    }
+    .payroll-actions .pa-danger:hover {
+        background: #dc2626 !important;
+        border-color: #dc2626 !important;
+        color: #ffffff !important;
+    }
 </style>
 <script>
 document.addEventListener('DOMContentLoaded', () => {

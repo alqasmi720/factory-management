@@ -4,6 +4,9 @@
         <p>Generate period payroll, compute attendance hours, disburse salaries, and print payslips.</p>
     </div>
     <div class="d-flex flex-wrap gap-2 align-items-center">
+        <a href="/?page_name=archived-payroll" class="btn btn-outline-secondary">
+            <i class="bi bi-archive me-1"></i>Archived Payroll
+        </a>
         @if(in_array(auth()->user()->role, ['Administrator / Owner', 'Manager', 'Accounts Staff']))
             <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#generatePayrollModal">
                 <i class="bi bi-calculator me-1"></i>Generate Payroll
@@ -82,104 +85,153 @@
         </div>
     </div>
     <div class="table-wrap d-none d-md-block">
-        <table class="table">
-            <thead>
-                <tr>
-                    <th>Payroll #</th>
-                    <th>Employee</th>
-                    <th>Department</th>
-                    <th>Pay Period</th>
-                    <th>Basic Pay</th>
-                    <th>Attendance Summary</th>
-                    <th>Bonuses / Deductions</th>
-                    <th>Net Pay</th>
-                    <th>Status</th>
-                    <th>Paid Date</th>
-                    <th>Payslip & Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse($payrolls as $pay)
-                    <tr>
-                        <td>
-                            <strong class="font-monospace text-primary" style="font-size:13px">{{ $pay->payroll_number }}</strong>
-                        </td>
-                        <td>
-                            <a href="/?page_name=employee&id={{ $pay->employee_id }}" class="fw-bold text-dark text-decoration-none">
-                                {{ $pay->employee?->name ?? 'Staff #' . $pay->employee_id }}
-                            </a>
-                            <small class="d-block text-secondary font-monospace">{{ $pay->employee?->employee_code ?: ('EMP-' . $pay->employee_id) }}</small>
-                        </td>
-                        <td>{{ $pay->employee?->department?->name ?: 'General' }}</td>
-                        <td>
-                            <strong>{{ $pay->period_start->format('d M') }}</strong>
-                            <span class="text-secondary">to</span>
-                            <strong>{{ $pay->period_end->format('d M Y') }}</strong>
-                            <small class="d-block text-secondary text-capitalize">{{ $pay->period_type }}</small>
-                        </td>
-                        <td>PKR {{ number_format($pay->basic_pay, 2) }}</td>
-                        <td>
-                            @php($summary = $pay->attendance_summary ?? [])
-                            <div class="small">
-                                <span class="text-success"><i class="bi bi-check-circle me-1"></i>{{ $summary['present_days'] ?? 0 }} Present</span><br>
-                                <span class="text-danger"><i class="bi bi-x-circle me-1"></i>{{ $summary['absent_days'] ?? 0 }} Absent</span>
-                                @if(!empty($summary['total_working_hours']))
-                                    <span class="text-muted d-block">{{ $summary['total_working_hours'] }} hrs</span>
-                                @endif
-                            </div>
-                        </td>
-                        <td class="small">
-                            @if($pay->bonuses > 0)
-                                <span class="text-success d-block">+ PKR {{ number_format($pay->bonuses, 2) }}</span>
-                            @endif
-                            @if($pay->deductions > 0)
-                                <span class="text-danger d-block">- PKR {{ number_format($pay->deductions, 2) }}</span>
-                            @endif
-                            @if($pay->bonuses == 0 && $pay->deductions == 0)
-                                <span class="text-secondary">—</span>
-                            @endif
-                        </td>
-                        <td>
-                            <strong class="text-dark" style="font-size:14px">PKR {{ number_format($pay->net_pay, 2) }}</strong>
-                        </td>
-                        <td>
-                            <span class="status {{ $pay->payment_status === 'Paid' ? 'Delivered' : 'Pending' }}">
-                                {{ $pay->payment_status }}
-                            </span>
-                        </td>
-                        <td class="text-secondary small">
-                            {{ $pay->paid_at ? $pay->paid_at->format('d M Y') : 'Unpaid' }}
-                        </td>
-                        <td>
-                            <div class="d-flex flex-wrap gap-1 align-items-center">
-                                <a href="/documents/payroll/{{ $pay->id }}/payslip" target="_blank" class="btn btn-sm btn-outline-secondary" title="View Printable Payslip">
-                                    <i class="bi bi-printer me-1"></i>Payslip
-                                </a>
-                                <a href="/documents/payroll/{{ $pay->id }}/payslip.pdf" class="btn btn-sm btn-outline-primary" title="Download PDF Payslip">
-                                    <i class="bi bi-download"></i>
-                                </a>
-                                @if(auth()->user()->role === 'Administrator / Owner')
-                                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#overrideAttendanceModal_{{ $pay->id }}">
-                                        Edit days / hours
-                                    </button>
-                                @endif
-                                @if($pay->payment_status !== 'Paid' && in_array(auth()->user()->role, ['Administrator / Owner', 'Manager', 'Accounts Staff']))
-                                    <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#markPaidModal_{{ $pay->id }}">
-                                        Mark Paid
-                                    </button>
-                                @endif
-                            </div>
-                        </td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="11" class="p-0">
-                            <x-soft.empty icon="bi-cash-stack" title="No payroll records found" message="Click &quot;Generate Payroll&quot; to calculate period earnings." />
-                        </td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
+        <table class="table table-hover align-middle payroll-table mb-0">
+    <thead>
+        <tr>
+            <th style="width:18%">Employee</th>
+            <th style="width:14%">Payroll / Period</th>
+            <th style="width:11%">Attendance</th>
+            <th style="width:21%">Pay Breakdown</th>
+            <th style="width:9%">Status</th>
+            <th style="width:27%">Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        @forelse($payrolls as $pay)
+            @php($summary = $pay->attendance_summary ?? [])
+            @php($role = auth()->user()->role)
+            @php($canManage = in_array($role, ['Administrator / Owner', 'Manager', 'Accounts Staff']))
+            <tr>
+                {{-- Employee + Department --}}
+                <td>
+                    <a href="/?page_name=employee&id={{ $pay->employee_id }}" class="fw-bold text-dark text-decoration-none d-block">
+                        {{ $pay->employee?->name ?? 'Staff #' . $pay->employee_id }}
+                    </a>
+                    <small class="text-secondary font-monospace">{{ $pay->employee?->employee_code ?: ('EMP-' . $pay->employee_id) }}</small>
+                    <span class="badge bg-light text-secondary border ms-1">{{ $pay->employee?->department?->name ?: 'General' }}</span>
+                </td>
+
+                {{-- Payroll # + Period --}}
+                <td>
+                    <strong class="font-monospace text-primary d-block" style="font-size:13px">{{ $pay->payroll_number }}</strong>
+                    <small class="text-secondary">
+                        {{ $pay->period_start->format('d M') }} – {{ $pay->period_end->format('d M Y') }}
+                    </small>
+                    <small class="d-block text-secondary text-capitalize">{{ $pay->period_type }}</small>
+                </td>
+
+                {{-- Attendance --}}
+                <td class="small">
+                    <span class="text-success d-block"><i class="bi bi-check-circle me-1"></i>{{ $summary['present_days'] ?? 0 }} Present</span>
+                    <span class="text-danger d-block"><i class="bi bi-x-circle me-1"></i>{{ $summary['absent_days'] ?? 0 }} Absent</span>
+                    @if(!empty($summary['total_working_hours']))
+                        <span class="text-muted d-block"><i class="bi bi-clock me-1"></i>{{ $summary['total_working_hours'] }} hrs</span>
+                    @endif
+                </td>
+
+                {{-- Basic, bonuses, deductions, net --}}
+                <td class="small">
+                    <div class="d-flex justify-content-between">
+                        <span class="text-secondary">Basic</span>
+                        <span>PKR {{ number_format($pay->basic_pay, 2) }}</span>
+                    </div>
+                    @if($pay->bonuses > 0)
+                        <div class="d-flex justify-content-between text-success">
+                            <span>Bonus</span>
+                            <span>+ PKR {{ number_format($pay->bonuses, 2) }}</span>
+                        </div>
+                    @endif
+                    @if($pay->deductions > 0)
+                        <div class="d-flex justify-content-between text-danger">
+                            <span>Deductions</span>
+                            <span>- PKR {{ number_format($pay->deductions, 2) }}</span>
+                        </div>
+                    @endif
+                    @if($pay->advance_deductions > 0)
+                        <div class="d-flex justify-content-between text-danger">
+                            <span>Advance</span>
+                            <span>- PKR {{ number_format($pay->advance_deductions, 2) }}</span>
+                        </div>
+                    @endif
+                    <div class="d-flex justify-content-between border-top mt-1 pt-1">
+                        <strong>Net Pay</strong>
+                        <strong class="text-dark" style="font-size:14px">PKR {{ number_format($pay->net_pay, 2) }}</strong>
+                    </div>
+                </td>
+
+                {{-- Status + Paid date --}}
+                <td>
+                    <span class="status {{ $pay->payment_status === 'Paid' ? 'Delivered' : 'Pending' }}">
+                        {{ $pay->payment_status }}
+                    </span>
+                    <small class="d-block text-secondary mt-1">
+                        {{ $pay->paid_at ? $pay->paid_at->format('d M Y') : 'Unpaid' }}
+                    </small>
+                </td>
+
+                <td>
+    <div class="payroll-actions">
+        <a href="/documents/payroll/{{ $pay->id }}/payslip" target="_blank" class="pa-btn pa-neutral">
+            <svg class="pa-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6 9V2h12v7"/>
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                <rect x="6" y="14" width="12" height="8" rx="1"/>
+            </svg>
+            <span>Payslip</span>
+        </a>
+
+        @if($pay->payment_status !== 'Paid' && $canManage)
+            <button type="button" class="pa-btn pa-success"
+                    data-bs-toggle="modal" data-bs-target="#markPaidModal_{{ $pay->id }}">
+                <svg class="pa-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M9 12l2 2 4-4"/>
+                    <circle cx="12" cy="12" r="9"/>
+                </svg>
+                <span>Mark Paid</span>
+            </button>
+        @endif
+
+        @if($role === 'Administrator / Owner')
+            <button type="button" class="pa-btn pa-primary"
+                    data-bs-toggle="modal" data-bs-target="#overrideAttendanceModal_{{ $pay->id }}">
+                <svg class="pa-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9"/>
+                    <path d="M12 7v5l3 2"/>
+                </svg>
+                <span>Days / Hours</span>
+            </button>
+        @endif
+
+        @if($canManage)
+            <button type="button" class="pa-btn pa-primary"
+                    data-bs-toggle="modal" data-bs-target="#editPayrollModal_{{ $pay->id }}">
+                <svg class="pa-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 20h9"/>
+                    <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+                </svg>
+                <span>Edit</span>
+            </button>
+            <button type="button" class="pa-btn pa-danger"
+                    data-bs-toggle="modal" data-bs-target="#cancelPayrollModal_{{ $pay->id }}">
+                <svg class="pa-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M18 6L6 18"/>
+                    <path d="M6 6l12 12"/>
+                </svg>
+                <span>Cancel</span>
+            </button>
+        @endif
+    </div>
+</td>
+            </tr>
+        @empty
+            <tr>
+                <td colspan="6" class="p-0">
+                    <x-soft.empty icon="bi-cash-stack" title="No payroll records found" message="Click &quot;Generate Payroll&quot; to calculate period earnings." />
+                </td>
+            </tr>
+        @endforelse
+    </tbody>
+</table>
     </div>
     <div class="mobile-list d-md-none">
         @forelse($payrolls as $pay)
@@ -215,6 +267,10 @@
                     <a href="/documents/payroll/{{ $pay->id }}/payslip.pdf" class="btn btn-sm btn-outline-primary">PDF</a>
                     @if(auth()->user()->role === 'Administrator / Owner')
                         <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#overrideAttendanceModal_{{ $pay->id }}">Edit days / hours</button>
+                    @endif
+                    @if(in_array(auth()->user()->role, ['Administrator / Owner', 'Manager', 'Accounts Staff']))
+                        <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editPayrollModal_{{ $pay->id }}">Edit Payroll</button>
+                        <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#cancelPayrollModal_{{ $pay->id }}">Cancel</button>
                     @endif
                     @if($pay->payment_status !== 'Paid' && in_array(auth()->user()->role, ['Administrator / Owner', 'Manager', 'Accounts Staff']))
                         <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#markPaidModal_{{ $pay->id }}">Mark Paid</button>
@@ -275,6 +331,67 @@
         </div>
     @endforeach
 @endif
+
+{{-- Edit and cancel payroll modals --}}
+@foreach($payrolls as $pay)
+    @if(in_array(auth()->user()->role, ['Administrator / Owner', 'Manager', 'Accounts Staff']))
+        @php($activeAdvanceTransactions = $pay->advanceTransactions->where('transaction_type', 'Deduction')->whereNull('reversed_at')->values())
+        <div class="modal fade" id="editPayrollModal_{{ $pay->id }}" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-lg">
+                <form method="post" action="{{ route('payroll.edit', $pay->id) }}" class="modal-content">
+                    @csrf
+                    <div class="modal-header"><h5 class="modal-title">Edit Payroll {{ $pay->payroll_number }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                    <div class="modal-body">
+                        <div class="notice mb-3">Changes are audited and any existing advance deductions will be recalculated. Paid payroll edits create a corrected salary payment record.</div>
+                        <div class="row g-3">
+                            <div class="col-md-4"><label class="form-label">Basic Pay *</label><input type="number" name="basic_pay" class="form-control" min="0" step="0.01" value="{{ $pay->basic_pay }}" required></div>
+                            <div class="col-md-4"><label class="form-label">Bonuses</label><input type="number" name="bonuses" class="form-control" min="0" step="0.01" value="{{ $pay->bonuses }}"></div>
+                            <div class="col-md-4"><label class="form-label">Other Deductions</label><input type="number" name="deductions" class="form-control" min="0" step="0.01" value="{{ $pay->deductions }}"></div>
+                            <div class="col-12">
+                                <label class="form-label">Advance Deductions</label>
+                                @foreach(range(0, 2) as $i)
+                                    @php($existing = $activeAdvanceTransactions->get($i))
+                                    @php($existingAdvanceId = $existing?->advance_id)
+                                    @php($existingAmount = $existing?->amount)
+                                    <div class="row g-2 mb-2">
+                                        <div class="col-md-8">
+                                            <select name="advance_deductions[{{ $i }}][advance_id]" class="form-select">
+                                                <option value="">No advance deduction</option>
+                                                @foreach($activePayrollAdvances ?? [] as $advance)
+                                                    @if($advance->employee_id == $pay->employee_id)
+                                                        <option value="{{ $advance->id }}" {{ (int)$existingAdvanceId === $advance->id ? 'selected' : '' }}>{{ $advance->advance_number }} - Balance PKR {{ number_format($advance->remaining_balance, 2) }}</option>
+                                                    @endif
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                        <div class="col-md-4"><input type="number" name="advance_deductions[{{ $i }}][amount]" class="form-control" min="0.01" step="0.01" value="{{ $existingAmount }}" placeholder="Amount"></div>
+                                    </div>
+                                @endforeach
+                            </div>
+                            <div class="col-12"><label class="form-label">Payroll Notes</label><input type="text" name="notes" class="form-control" value="{{ $pay->notes }}"></div>
+                        </div>
+                    </div>
+                    <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Save and Recalculate</button></div>
+                </form>
+            </div>
+        </div>
+        <div class="modal fade" id="cancelPayrollModal_{{ $pay->id }}" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+                <form method="post" action="{{ route('payroll.cancel', $pay->id) }}" class="modal-content" data-confirm="Cancel and archive payroll {{ $pay->payroll_number }}? Advance deductions will be released and paid payroll records will be voided." onsubmit="return confirm(this.dataset.confirm)">
+                    @csrf
+                    <div class="modal-header"><h5 class="modal-title">Cancel Payroll {{ $pay->payroll_number }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                    <div class="modal-body">
+                        <p>Employee: <strong>{{ $pay->employee?->name }}</strong><br>Net pay: <strong>PKR {{ number_format($pay->net_pay, 2) }}</strong></p>
+                        @if($pay->payment_status === 'Paid')<div class="alert alert-warning">This payroll is already paid. Cancellation will void the existing salary payment and create a financial correction trail.</div>@endif
+                        <label class="form-label">Cancellation Reason *</label>
+                        <textarea name="cancellation_reason" class="form-control" required minlength="3" maxlength="1000"></textarea>
+                    </div>
+                    <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button><button type="submit" class="btn btn-danger">Cancel and Archive</button></div>
+                </form>
+            </div>
+        </div>
+    @endif
+@endforeach
 
 {{-- Mark Paid Modals (rendered outside .card / .table-wrap stacking & overflow contexts) --}}
 @foreach($payrolls as $pay)
@@ -365,6 +482,20 @@
                         <label class="form-label">Agreed Deductions / Advances (PKR)</label>
                         <input type="number" step="0.01" min="0" name="deductions" value="0" class="form-control" placeholder="0.00">
                         <div class="form-text">Subtracted from basic salary (e.g. cash advances)</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Advance Deduction</label>
+                        <select name="advance_deductions[0][advance_id]" class="form-select">
+                            <option value="">No employee advance deduction</option>
+                            @foreach($activePayrollAdvances ?? [] as $advance)
+                                <option value="{{ $advance->id }}">{{ $advance->employee?->name }} - {{ $advance->advance_number }} (Balance PKR {{ number_format($advance->remaining_balance, 2) }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Advance Deduction Amount (PKR)</label>
+                        <input type="number" step="0.01" min="0.01" name="advance_deductions[0][amount]" class="form-control" placeholder="0.00">
+                        <div class="form-text">Select one employee and one outstanding advance for this payroll run.</div>
                     </div>
                     <div class="col-12">
                         <label class="form-label">Payroll Notes / Remarks</label>

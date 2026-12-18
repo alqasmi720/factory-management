@@ -478,9 +478,7 @@ body.dark-mode .item-heading {
             <i class="bi bi-arrow-left"></i>Back to orders
         </a>
         <div class="order-utility-actions">
-            <button type="button" class="btn btn-outline-secondary btn-sm" id="previewPrintBtn">
-                <i class="bi bi-eye"></i><span>Preview / Print</span>
-            </button>
+           
             <button type="button" class="btn btn-outline-primary btn-sm d-none" id="triggerPrintBtn" onclick="window.print()">
                 <i class="bi bi-printer"></i>Print
             </button>
