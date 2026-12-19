@@ -142,7 +142,7 @@
 
                 <div class="mb-3">
                     <span class="detail-label">Filename</span>
-                    <div class="detail-value text-truncate" title="{{ $record->receipt_original_name }}">{{ $record->receipt_original_name ?: basename($record->receipt_path) }}</div>
+                    <div class="detail-value text-truncate" title="{{ $record->receiptDownloadName() }}">{{ $record->receiptDownloadName() }}</div>
                     @if($record->formattedReceiptSize())
                         <small class="text-secondary tabular-nums">{{ $record->formattedReceiptSize() }}</small>
                     @endif

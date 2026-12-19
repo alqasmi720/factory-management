@@ -52,7 +52,8 @@ class PurchaseReceiptUploadTest extends TestCase
 
         $this->assertNotNull($purchase->receipt_path);
         $this->assertSame('local', $purchase->receipt_disk);
-        $this->assertSame('mill-bill-001.jpg', $purchase->receipt_original_name);
+        $expectedFilename = $purchase->number . '_2026-12-08.jpg';
+        $this->assertSame($expectedFilename, $purchase->receipt_original_name);
         $this->assertSame('image/jpeg', $purchase->receipt_mime_type);
         $this->assertGreaterThan(0, $purchase->receipt_size);
         Storage::disk('local')->assertExists($purchase->receipt_path);
@@ -64,7 +65,7 @@ class PurchaseReceiptUploadTest extends TestCase
             ->assertSee('45,000.00')
             ->assertSee('15,000.00')
             ->assertSee('30,000.00')
-            ->assertSee('mill-bill-001.jpg')
+            ->assertSee($expectedFilename)
             ->assertSee('Download PDF / Print')
             ->assertSee(route('purchases.receipt', $purchase->id));
 
@@ -79,7 +80,7 @@ class PurchaseReceiptUploadTest extends TestCase
         $this->get(route('purchases.receipt', $purchase->id))->assertOk();
         $this->get(route('purchases.receipt', ['id' => $purchase->id, 'download' => 1]))
             ->assertOk()
-            ->assertDownload('mill-bill-001.jpg');
+            ->assertDownload($expectedFilename);
     }
 
     public function test_purchase_without_receipt_succeeds_and_shows_empty_receipt_state(): void
@@ -192,6 +193,7 @@ class PurchaseReceiptUploadTest extends TestCase
             'description' => 'Updated description',
             'total' => '1250.00',
             'notes' => 'Updated notes',
+            'receipt' => UploadedFile::fake()->create('camera-image-123456789.jpg', 200, 'image/jpeg'),
         ])->assertRedirect('/?page_name=purchase&id=' . $purchase->id);
 
         $this->assertDatabaseHas('purchases', [
@@ -201,6 +203,10 @@ class PurchaseReceiptUploadTest extends TestCase
             'total' => '1250.00',
             'notes' => 'Updated notes',
         ]);
+        $purchase->refresh();
+        $expectedFilename = $purchase->number . '_2026-12-09.jpg';
+        $this->assertSame($expectedFilename, $purchase->receipt_original_name);
+        Storage::disk('local')->assertExists('purchase-receipts/' . $expectedFilename);
 
         $this->post('/supplier-payments', [
             'supplier_id' => $supplierId,

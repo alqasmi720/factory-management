@@ -71,4 +71,27 @@ class Purchase extends Model
 
         return number_format(max(1, (int) ceil($this->receipt_size / 1024))) . ' KB';
     }
+
+    public function receiptDownloadName(): string
+    {
+        $extensionSource = $this->receipt_original_name ?: $this->receipt_path;
+        $extension = strtolower(pathinfo((string) $extensionSource, PATHINFO_EXTENSION));
+
+        if ($extension === '' || $extension === 'bin') {
+            if ($this->isPdfReceipt()) {
+                $extension = 'pdf';
+            } elseif ($this->receipt_mime_type === 'image/png') {
+                $extension = 'png';
+            } elseif ($this->receipt_mime_type === 'image/webp') {
+                $extension = 'webp';
+            } else {
+                $extension = 'jpg';
+            }
+        }
+
+        $number = preg_replace('/[^A-Za-z0-9_-]+/', '-', (string) $this->number);
+        $date = $this->purchased_at ? $this->purchased_at->format('Y-m-d') : date('Y-m-d');
+
+        return trim((string) $number, '-') . '_' . $date . '.' . $extension;
+    }
 }

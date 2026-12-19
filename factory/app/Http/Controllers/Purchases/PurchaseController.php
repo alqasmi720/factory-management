@@ -9,16 +9,24 @@ use App\Services\AuditLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class PurchaseController extends Controller
 {
+    private function receiptFilename(string $purchaseNumber, string $purchasedAt, string $extension): string
+    {
+        $purchaseNumber = preg_replace('/[^A-Za-z0-9_-]+/', '-', $purchaseNumber);
+        $purchasedAt = date('Y-m-d', strtotime($purchasedAt));
+
+        return trim($purchaseNumber, '-') . '_' . $purchasedAt . '.' . strtolower(ltrim($extension, '.'));
+    }
+
     public function savePurchase(StorePurchaseRequest $request, \App\Services\DocumentNumber $numbers, AuditLogger $audit)
     {
         $v = $request->validated();
         $disk = config('filesystems.default', 'local');
         $storedPath = null;
+        $purchaseNumber = $numbers->next('purchase', 'PUR');
         $receiptMeta = [
             'receipt_path' => null,
             'receipt_disk' => null,
@@ -30,7 +38,7 @@ class PurchaseController extends Controller
         if ($request->hasFile('receipt')) {
             $file = $request->file('receipt');
             $ext = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: 'bin');
-            $filename = (string) Str::uuid() . '.' . $ext;
+            $filename = $this->receiptFilename($purchaseNumber, (string) $v['purchased_at'], $ext);
             $storedPath = Storage::disk($disk)->putFileAs('purchase-receipts', $file, $filename);
             if (!$storedPath) {
                 throw new \RuntimeException('Failed to store uploaded purchase receipt.');
@@ -38,16 +46,16 @@ class PurchaseController extends Controller
             $receiptMeta = [
                 'receipt_path' => $storedPath,
                 'receipt_disk' => $disk,
-                'receipt_original_name' => Str::limit($file->getClientOriginalName(), 250, ''),
+                'receipt_original_name' => $filename,
                 'receipt_mime_type' => $file->getClientMimeType() ?: $file->getMimeType(),
                 'receipt_size' => $file->getSize(),
             ];
         }
 
         try {
-            $purchase = DB::transaction(function () use ($v, $numbers, $receiptMeta) {
+            $purchase = DB::transaction(function () use ($v, $purchaseNumber, $numbers, $receiptMeta) {
                 $purchase = Purchase::create([
-                    'number' => $numbers->next('purchase', 'PUR'),
+                    'number' => $purchaseNumber,
                     'supplier_id' => $v['supplier_id'],
                     'purchased_at' => $v['purchased_at'],
                     'description' => $v['description'],
@@ -111,17 +119,19 @@ class PurchaseController extends Controller
         $disk = config('filesystems.default', 'local');
         $storedPath = null;
         $receiptMeta = [];
+        $existingPurchase = Purchase::query()->findOrFail($id);
         if ($request->hasFile('receipt')) {
             $file = $request->file('receipt');
             $ext = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: 'bin');
-            $storedPath = Storage::disk($disk)->putFileAs('purchase-receipts', $file, (string) Str::uuid() . '.' . $ext);
+            $filename = $this->receiptFilename($existingPurchase->number, (string) $values['purchased_at'], $ext);
+            $storedPath = Storage::disk($disk)->putFileAs('purchase-receipts', $file, $filename);
             if (!$storedPath) {
                 throw new \RuntimeException('Failed to store uploaded purchase receipt.');
             }
             $receiptMeta = [
                 'receipt_path' => $storedPath,
                 'receipt_disk' => $disk,
-                'receipt_original_name' => Str::limit($file->getClientOriginalName(), 250, ''),
+                'receipt_original_name' => $filename,
                 'receipt_mime_type' => $file->getClientMimeType() ?: $file->getMimeType(),
                 'receipt_size' => $file->getSize(),
             ];
@@ -193,7 +203,7 @@ class PurchaseController extends Controller
 
         abort_unless($purchase->receipt_path && Storage::disk($disk)->exists($purchase->receipt_path), 404, 'Receipt not found.');
 
-        $filename = $purchase->receipt_original_name ?: basename($purchase->receipt_path);
+        $filename = $purchase->receiptDownloadName();
 
         if ($request->boolean('download')) {
             return Storage::disk($disk)->download($purchase->receipt_path, $filename, [
