@@ -10,6 +10,44 @@ use Illuminate\Support\Facades\DB;
 
 class OrderController extends Controller
 {
+    public function previousOrders(Request $request)
+    {
+        $validated = $request->validate(['customer_id' => 'required|integer|exists:customers,id']);
+        $orders = DB::table('orders')
+            ->where('customer_id', $validated['customer_id'])
+            ->where('status', '!=', 'Cancelled')
+            ->whereExists(fn ($query) => $query->selectRaw('1')->from('order_items')->whereColumn('order_items.order_id', 'orders.id'))
+            ->orderByDesc('ordered_at')
+            ->limit(50)
+            ->get(['id', 'number', 'ordered_at', 'total']);
+
+        return response()->json($orders);
+    }
+
+    public function previousOrderItems(Request $request, int $id)
+    {
+        $validated = $request->validate(['customer_id' => 'required|integer|exists:customers,id']);
+        $order = DB::table('orders')->where('id', $id)
+            ->where('customer_id', $validated['customer_id'])
+            ->where('status', '!=', 'Cancelled')
+            ->first(['id']);
+        abort_unless($order, 404, 'Previous order not found for this customer.');
+
+        $items = DB::table('order_items')->leftJoin('products', 'products.id', '=', 'order_items.product_id')
+            ->where('order_items.order_id', $id)->orderBy('order_items.id')
+            ->get(['order_items.product_id', 'order_items.product_code', 'order_items.product_name', 'order_items.product_type', 'order_items.paper_grade', 'order_items.paper_type', 'order_items.length', 'order_items.width', 'order_items.height', 'order_items.unit', 'order_items.quantity', 'order_items.notes']);
+
+        $items->transform(function ($item) {
+            if ($item->product_id && !\App\Models\Product::active()->whereKey($item->product_id)->exists()) {
+                $item->product_id = null;
+                $item->product_type = $item->product_name ?: $item->product_type;
+            }
+            return $item;
+        });
+
+        return response()->json($items);
+    }
+
     public function saveOrder(Request $request, OrderPricingService $pricing, AuditLogger $audit, \App\Services\DocumentNumber $numbers, \App\Services\DimensionFormulaService $formulas)
     {
         $v=$request->validate(['customer_id'=>'nullable|required_without:new_customer.name|exists:customers,id','new_customer.name'=>'nullable|required_without:customer_id|string|max:160','new_customer.business_name'=>'nullable|string|max:160','new_customer.phone'=>'nullable|string|max:60','new_customer.address'=>'nullable|string|max:2000','new_customer.notes'=>'nullable|string|max:4000','expected_at'=>'nullable|date','notes'=>'nullable|string|max:4000','initial_payment'=>'nullable|numeric|min:0|max:999999999999.99|decimal:0,2','payment_method'=>'nullable|string|max:40','payment_reference'=>'nullable|string|max:120','items'=>'required|array|min:1','items.*.product_id'=>'nullable|integer|exists:products,id','items.*.product_type'=>'required_without:items.*.product_id|nullable|string|max:120','items.*.paper_grade'=>'nullable|string|max:120','items.*.paper_type'=>'nullable|string|max:120','items.*.length'=>'nullable|numeric|min:0|max:99999999.99|decimal:0,2','items.*.width'=>'nullable|numeric|min:0|max:99999999.99|decimal:0,2','items.*.height'=>'nullable|numeric|min:0|max:99999999.99|decimal:0,2','items.*.unit'=>'required|string|max:20','items.*.quantity'=>'required|integer|min:1|max:10000000','items.*.unit_price'=>'required|numeric|min:0|max:9999999999.99|decimal:0,2','items.*.notes'=>'nullable|string|max:1000']);

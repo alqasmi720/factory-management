@@ -66,6 +66,8 @@ Route::middleware('auth')->group(function(){
     Route::post('/product-types', [ProductController::class, 'saveType'])->middleware('role:Administrator / Owner,Manager')->name('product-types.save');
     Route::post('/product-types/{id}/toggle-status', [ProductController::class, 'toggleTypeStatus'])->middleware('role:Administrator / Owner,Manager')->name('product-types.toggle-status');
     Route::post('/orders', [OrderController::class, 'saveOrder'])->middleware('role:Administrator / Owner,Manager');
+    Route::get('/orders/previous', [OrderController::class, 'previousOrders'])->middleware('role:Administrator / Owner,Manager')->name('orders.previous');
+    Route::get('/orders/{id}/previous-items', [OrderController::class, 'previousOrderItems'])->middleware('role:Administrator / Owner,Manager')->name('orders.previous-items');
     Route::post('/orders/{id}/edit',[OrderController::class,'updateOrderDetails'])->middleware('role:Administrator / Owner,Manager');
     Route::post('/orders/{id}', [OrderController::class, 'updateOrder'])->middleware('role:Administrator / Owner,Manager,Operational Staff');
     Route::post('/payments/{type}', [PaymentController::class, 'payment'])->middleware('role:Administrator / Owner,Manager,Accounts Staff');

@@ -541,6 +541,16 @@ body.dark-mode .item-heading {
                     @endif
                 </div>
                 <div class="col-md-5">
+                    @unless($editing)
+                    <div class="mb-3">
+                        <label class="form-label" for="previousOrder">Start from a previous order</label>
+                        <select class="form-select" id="previousOrder" disabled>
+                            <option value="">Select a customer first</option>
+                        </select>
+                        <small class="form-text" id="previousOrderHelp">Previous order items will be added to this new order. Unit prices need fresh approval.</small>
+                        <div class="small text-danger d-none mt-1" id="previousOrderError" role="alert"></div>
+                    </div>
+                    @endunless
                     <label class="form-label" for="expectedAt">Expected completion / delivery</label>
                     <input class="form-control" id="expectedAt" type="date" name="expected_at" value="{{ old('expected_at', $editing && $record->expected_at ? \Carbon\Carbon::parse($record->expected_at)->format('Y-m-d') : '') }}">
                 </div>
@@ -673,6 +683,8 @@ body.dark-mode .item-heading {
                 <label class="form-label">Product / item name *</label>
                 <input class="form-control item-name" type="text" name="items[__INDEX__][product_type]" maxlength="120" placeholder="Enter any product or service">
                 <input class="item-product-id" type="hidden" name="items[__INDEX__][product_id]">
+                <input class="item-paper-grade" type="hidden" name="items[__INDEX__][paper_grade]">
+                <input class="item-paper-type" type="hidden" name="items[__INDEX__][paper_type]">
                 <div class="invalid-feedback">Enter an item name.</div>
             </div>
 
@@ -747,6 +759,8 @@ body.dark-mode .item-heading {
     const tpl = document.getElementById('orderItemTemplate');
     const addBtn = document.getElementById('addItem');
     const customerSelect = document.getElementById('existingCustomer');
+    const previousOrderSelect = document.getElementById('previousOrder');
+    const previousOrderError = document.getElementById('previousOrderError');
     const quickCustomerName = document.getElementById('quickCustomerName');
     const paymentInput = document.getElementById('initialPayment');
     const paymentMethod = document.getElementById('paymentMethod');
@@ -1022,6 +1036,8 @@ body.dark-mode .item-heading {
         itemsEl.appendChild(row);
         if (initialItem) {
             row.querySelector('.item-name').value = initialItem.product_name || initialItem.product_type || '';
+            row.querySelector('.item-paper-grade').value = initialItem.paper_grade || '';
+            row.querySelector('.item-paper-type').value = initialItem.paper_type || '';
             row.querySelector('.item-unit').value = initialItem.unit || 'ft';
             row.querySelector('.item-length').value = initialItem.length ?? '';
             row.querySelector('.item-width').value = initialItem.width ?? '';
@@ -1039,6 +1055,66 @@ body.dark-mode .item-heading {
         }
         updateItemNumbers();
         recalc();
+    }
+
+    async function loadPreviousOrders() {
+        if (!previousOrderSelect) return;
+        const customerId = customerSelect.value;
+        previousOrderSelect.replaceChildren();
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = customerId ? 'Choose a previous order' : 'Select a customer first';
+        previousOrderSelect.appendChild(placeholder);
+        previousOrderSelect.disabled = !customerId;
+        if (!customerId) return;
+        try {
+            const response = await fetch('/orders/previous?customer_id=' + encodeURIComponent(customerId), { headers: { Accept: 'application/json' } });
+            if (!response.ok) throw new Error('Could not load previous orders.');
+            const orders = await response.json();
+            if (!orders.length) {
+                placeholder.textContent = 'No previous orders available';
+                return;
+            }
+            orders.forEach(order => {
+                const option = document.createElement('option');
+                option.value = order.id;
+                const date = new Date(order.ordered_at).toLocaleDateString();
+                option.textContent = order.number + ' · ' + date + ' · PKR ' + Number(order.total).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                previousOrderSelect.appendChild(option);
+            });
+        } catch (error) {
+            placeholder.textContent = 'Could not load previous orders';
+            if (previousOrderError) { previousOrderError.textContent = error.message; previousOrderError.classList.remove('d-none'); }
+        }
+    }
+
+    if (previousOrderSelect) {
+        customerSelect.addEventListener('change', () => {
+            previousOrderSelect.value = '';
+            if (previousOrderError) previousOrderError.classList.add('d-none');
+            loadPreviousOrders();
+        });
+        previousOrderSelect.addEventListener('change', async () => {
+            if (!previousOrderSelect.value) return;
+            previousOrderSelect.disabled = true;
+            if (previousOrderError) previousOrderError.classList.add('d-none');
+            try {
+                const url = '/orders/' + encodeURIComponent(previousOrderSelect.value) + '/previous-items?customer_id=' + encodeURIComponent(customerSelect.value);
+                const response = await fetch(url, { headers: { Accept: 'application/json' } });
+                if (!response.ok) throw new Error(response.status === 404 ? 'That order is not available for this customer.' : 'Could not load order items.');
+                const copiedItems = await response.json();
+                if (!copiedItems.length) throw new Error('This order has no items to copy.');
+                itemsEl.replaceChildren();
+                itemCounter = 0;
+                copiedItems.forEach(item => addItem(item));
+                recalc();
+            } catch (error) {
+                if (previousOrderError) { previousOrderError.textContent = error.message; previousOrderError.classList.remove('d-none'); }
+            } finally {
+                previousOrderSelect.disabled = false;
+            }
+        });
+        if (customerSelect.value) loadPreviousOrders();
     }
 
     if (previewPrintBtn) {
