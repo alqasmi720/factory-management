@@ -30,6 +30,35 @@ class PartyController extends Controller
 
     public function prepareWorkspace(Request $request, string $page, array $data): array
     {
+        if (in_array($page, ['customer-outstanding', 'supplier-outstanding'], true)) {
+            $customer = $page === 'customer-outstanding';
+            $table = $customer ? 'customers' : 'suppliers';
+            $docTable = $customer ? 'orders' : 'purchases';
+            $paymentTable = $customer ? 'customer_payments' : 'supplier_payments';
+            $foreign = $customer ? 'customer_id' : 'supplier_id';
+            $data['outstandingCustomer'] = $customer;
+            $data['outstandingRecord'] = null;
+            $data['outstandingRows'] = DB::table($table)
+                ->when($request->search, fn($q, $s) => $q->where(fn($x) => $x->where('name', 'like', "%$s%")->orWhere('business_name', 'like', "%$s%")->orWhere('phone', 'like', "%$s%")->orWhere('code', 'like', "%$s%")))
+                ->orderBy('name')->get()->map(function ($party) use ($docTable, $paymentTable, $foreign, $customer) {
+                    $charges = DB::table($docTable)->where($foreign, $party->id)->when($customer, fn($q) => $q->where('status', '!=', 'Cancelled'))
+                        ->sum('total');
+                    $paid = DB::table($paymentTable)->where($foreign, $party->id)->whereNull('voided_at')->sum('amount');
+                    $party->total_amount = bcadd((string) $party->opening_balance, (string) $charges, 2);
+                    $party->paid_amount = (string) $paid;
+                    $party->remaining_amount = bcsub($party->total_amount, $party->paid_amount, 2);
+                    return $party;
+                });
+            if ($request->id) {
+                $party = DB::table($table)->where('id', $request->id)->first() ?? abort(404);
+                $data['outstandingRecord'] = $party;
+                $data['outstandingPayments'] = DB::table($paymentTable.' as p')->leftJoin(($customer ? 'orders' : 'purchases').' as d', 'd.id', '=', 'p.'.($customer ? 'order_id' : 'purchase_id'))
+                    ->where('p.'.$foreign, $party->id)->whereNull('p.voided_at')->orderByDesc('p.paid_at')
+                    ->get(['p.*', 'd.number as document_number']);
+                $data['outstandingTotal'] = $data['outstandingRows']->firstWhere('id', (int) $party->id)->total_amount ?? '0.00';
+                $data['outstandingPaid'] = $data['outstandingRows']->firstWhere('id', (int) $party->id)->paid_amount ?? '0.00';
+            }
+        }
         if ($page === 'customers') {
             $q = DB::table('customers')->when($request->search, fn($b,$s)=>$b->where(fn($x)=>$x->where('name','like',"%$s%")->orWhere('business_name','like',"%$s%")->orWhere('phone','like',"%$s%")->orWhere('code','like',"%$s%")))->orderBy('name');
             $rows = $q->paginate(\App\Support\Pagination::perPage($request))->withQueryString();

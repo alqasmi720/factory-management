@@ -37,6 +37,11 @@ class PayrollController extends Controller
         $bonuses = number_format((float)($validated['bonuses'] ?? 0), 2, '.', '');
         $deductions = number_format((float)($validated['deductions'] ?? 0), 2, '.', '');
         $advanceItems = $validated['advance_deductions'] ?? [];
+        foreach ($advanceItems as $index => $advanceItem) {
+            if (!empty($advanceItem['advance_id']) && (!isset($advanceItem['amount']) || (float) $advanceItem['amount'] <= 0)) {
+                return back()->withErrors(["advance_deductions.{$index}.amount" => 'Enter an advance deduction amount when an employee advance is selected.'])->withInput();
+            }
+        }
         if ($validated['employee_id'] === 'all' && count($advanceItems) > 0) {
             return back()->withErrors(['advance_deductions' => 'Select one employee when applying advance deductions.']);
         }
@@ -59,15 +64,22 @@ class PayrollController extends Controller
         }
 
         $generatedCount = 0;
+        $duplicatePayrollEmployees = [];
 
-        DB::transaction(function () use ($employees, $periodType, $start, $end, $bonuses, $deductions, $advanceItems, $validated, $numbers, &$generatedCount, $advanceService) {
+        DB::transaction(function () use ($employees, $periodType, $start, $end, $bonuses, $deductions, $advanceItems, $validated, $numbers, &$generatedCount, &$duplicatePayrollEmployees, $advanceService) {
             foreach ($employees as $employee) {
                 $existing = Payroll::where('employee_id', $employee->id)
                     ->whereDate('period_start', $start->toDateString())
                     ->whereDate('period_end', $end->toDateString())
-                    ->where('status', '!=', 'Cancelled')
                     ->lockForUpdate()
                     ->first();
+
+                // The database uniqueness rule includes archived/cancelled rows. Keep those rows
+                // immutable and treat the period as already used instead of attempting an insert.
+                if ($existing?->status === 'Cancelled') {
+                    $duplicatePayrollEmployees[] = $employee->name;
+                    continue;
+                }
 
                 $attendances = EmployeeAttendance::where('employee_id', $employee->id)
                     ->whereDate('work_date', '>=', $start->toDateString())
@@ -102,7 +114,6 @@ class PayrollController extends Controller
                         'basic_pay' => $basicPay,
                         'bonuses' => $bonuses,
                         'deductions' => $deductions,
-                        'advance_deductions' => (string) $payroll->advance_deductions,
                         'attendance_summary' => $attendanceSummary,
                         'notes' => $validated['notes'] ?? $existing->notes,
                     ]);
@@ -172,6 +183,14 @@ class PayrollController extends Controller
             'period' => $start->toDateString() . ' to ' . $end->toDateString()
         ]);
 
+        if ($duplicatePayrollEmployees) {
+            $names = implode(', ', $duplicatePayrollEmployees);
+            $message = 'Cannot create duplicate payroll for ' . $names . ' for this period. An existing cancelled payroll record already uses this employee and period.';
+            if ($generatedCount > 0) {
+                $message .= " Payroll was generated for {$generatedCount} other " . ($generatedCount === 1 ? 'employee' : 'employees') . '.';
+            }
+            return redirect('/?page_name=payroll')->with('warning', $message);
+        }
         $message = "Generated payroll for {$generatedCount} " . ($generatedCount === 1 ? 'employee' : 'employees') . ".";
         return redirect('/?page_name=payroll')->with('success', $message);
     }
@@ -285,6 +304,12 @@ class PayrollController extends Controller
             'advance_deductions.*.advance_id' => 'nullable|integer|min:1',
             'advance_deductions.*.amount' => 'nullable|numeric|min:0.01|max:999999999999.99|decimal:0,2',
         ]);
+
+        foreach ($validated['advance_deductions'] ?? [] as $index => $advanceItem) {
+            if (!empty($advanceItem['advance_id']) && (!isset($advanceItem['amount']) || (float) $advanceItem['amount'] <= 0)) {
+                return back()->withErrors(["advance_deductions.{$index}.amount" => 'Enter an amount for each selected advance deduction.'])->withInput();
+            }
+        }
 
         $payroll = DB::transaction(function () use ($id, $validated, $audit, $advanceService) {
             $payroll = Payroll::with('employee')->whereKey($id)->lockForUpdate()->firstOrFail();

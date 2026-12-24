@@ -340,6 +340,7 @@
             <div class="modal-dialog modal-lg">
                 <form method="post" action="{{ route('payroll.edit', $pay->id) }}" class="modal-content">
                     @csrf
+                    <input type="hidden" name="_payroll_edit_id" value="{{ $pay->id }}">
                     <div class="modal-header"><h5 class="modal-title">Edit Payroll {{ $pay->payroll_number }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
                     <div class="modal-body">
                         <div class="notice mb-3">Changes are audited and any existing advance deductions will be recalculated. Paid payroll edits create a corrected salary payment record.</div>
@@ -353,18 +354,21 @@
                                     @php($existing = $activeAdvanceTransactions->get($i))
                                     @php($existingAdvanceId = $existing?->advance_id)
                                     @php($existingAmount = $existing?->amount)
-                                    <div class="row g-2 mb-2">
+                                    <div class="row g-2 mb-2 edit-advance-row">
                                         <div class="col-md-8">
-                                            <select name="advance_deductions[{{ $i }}][advance_id]" class="form-select">
+                                            <select name="advance_deductions[{{ $i }}][advance_id]" class="form-select edit-advance-select {{ (int)old('_payroll_edit_id') === (int)$pay->id && $errors->has('advance_deductions.'.$i.'.amount') ? 'is-invalid' : '' }}">
                                                 <option value="">No advance deduction</option>
                                                 @foreach($activePayrollAdvances ?? [] as $advance)
                                                     @if($advance->employee_id == $pay->employee_id)
-                                                        <option value="{{ $advance->id }}" {{ (int)$existingAdvanceId === $advance->id ? 'selected' : '' }}>{{ $advance->advance_number }} - Balance PKR {{ number_format($advance->remaining_balance, 2) }}</option>
+                                                        <option value="{{ $advance->id }}" {{ ((int)old('_payroll_edit_id') === (int)$pay->id ? (int)old('advance_deductions.'.$i.'.advance_id', $existingAdvanceId) : (int)$existingAdvanceId) === $advance->id ? 'selected' : '' }}>{{ $advance->advance_number }} - Balance PKR {{ number_format($advance->remaining_balance, 2) }}</option>
                                                     @endif
                                                 @endforeach
                                             </select>
                                         </div>
-                                        <div class="col-md-4"><input type="number" name="advance_deductions[{{ $i }}][amount]" class="form-control" min="0.01" step="0.01" value="{{ $existingAmount }}" placeholder="Amount"></div>
+                                        <div class="col-md-4"><input type="number" name="advance_deductions[{{ $i }}][amount]" class="form-control edit-advance-amount {{ (int)old('_payroll_edit_id') === (int)$pay->id && $errors->has('advance_deductions.'.$i.'.amount') ? 'is-invalid' : '' }}" min="0.01" step="0.01" value="{{ (int)old('_payroll_edit_id') === (int)$pay->id ? old('advance_deductions.'.$i.'.amount', $existingAmount) : $existingAmount }}" placeholder="Amount"></div>
+                                        @if((int)old('_payroll_edit_id') === (int)$pay->id && $errors->has('advance_deductions.'.$i.'.amount'))
+                                            <div class="col-12"><div class="invalid-feedback d-block">{{ $errors->first('advance_deductions.'.$i.'.amount') }}</div></div>
+                                        @endif
                                     </div>
                                 @endforeach
                             </div>
@@ -479,13 +483,8 @@
                         <div class="form-text">Added to net pay (e.g. attendance bonus, overtime)</div>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Agreed Deductions / Advances (PKR)</label>
-                        <input type="number" step="0.01" min="0" name="deductions" value="0" class="form-control" placeholder="0.00">
-                        <div class="form-text">Subtracted from basic salary (e.g. cash advances)</div>
-                    </div>
-                    <div class="col-md-6">
                         <label class="form-label">Advance Deduction</label>
-                        <select name="advance_deductions[0][advance_id]" class="form-select">
+                        <select name="advance_deductions[0][advance_id]" class="form-select" id="generationAdvanceSelect">
                             <option value="">No employee advance deduction</option>
                             @foreach($activePayrollAdvances ?? [] as $advance)
                                 <option value="{{ $advance->id }}">{{ $advance->employee?->name }} - {{ $advance->advance_number }} (Balance PKR {{ number_format($advance->remaining_balance, 2) }})</option>
@@ -494,7 +493,7 @@
                     </div>
                     <div class="col-md-6">
                         <label class="form-label">Advance Deduction Amount (PKR)</label>
-                        <input type="number" step="0.01" min="0.01" name="advance_deductions[0][amount]" class="form-control" placeholder="0.00">
+                        <input type="number" step="0.01" min="0.01" name="advance_deductions[0][amount]" class="form-control" id="generationAdvanceAmount" placeholder="0.00">
                         <div class="form-text">Select one employee and one outstanding advance for this payroll run.</div>
                     </div>
                     <div class="col-12">
@@ -537,6 +536,68 @@ function adjustDates(type) {
     }
 }
 </script>
+
+<script>
+(() => {
+    const form = document.querySelector('#generatePayrollModal form');
+    const advance = document.getElementById('generationAdvanceSelect');
+    const amount = document.getElementById('generationAdvanceAmount');
+    if (!form || !advance || !amount) return;
+    const syncRequired = () => {
+        amount.required = Boolean(advance.value);
+        if (!advance.value) {
+            amount.classList.remove('is-invalid');
+        }
+    };
+    advance.addEventListener('change', syncRequired);
+    form.addEventListener('submit', event => {
+        syncRequired();
+        if (advance.value && (!amount.value || Number(amount.value) <= 0)) {
+            event.preventDefault();
+            amount.classList.add('is-invalid');
+            amount.reportValidity();
+        }
+    });
+    syncRequired();
+})();
+</script>
+<script>
+document.querySelectorAll('.edit-advance-row').forEach(row => {
+    const advance = row.querySelector('.edit-advance-select');
+    const amount = row.querySelector('.edit-advance-amount');
+    const form = row.closest('form');
+    if (!advance || !amount || !form) return;
+    const syncRequired = () => {
+        amount.required = Boolean(advance.value);
+        if (!advance.value) amount.classList.remove('is-invalid');
+    };
+    advance.addEventListener('change', syncRequired);
+    form.addEventListener('submit', event => {
+        syncRequired();
+        const selectedRows = [...form.querySelectorAll('.edit-advance-row')];
+        const invalid = selectedRows.find(item => {
+            const selected = item.querySelector('.edit-advance-select').value;
+            const value = item.querySelector('.edit-advance-amount').value;
+            return selected && (!value || Number(value) <= 0);
+        });
+        if (invalid) {
+            event.preventDefault();
+            const invalidAmount = invalid.querySelector('.edit-advance-amount');
+            invalidAmount.classList.add('is-invalid');
+            invalidAmount.reportValidity();
+        }
+    });
+    syncRequired();
+});
+</script>
+@if(old('_payroll_edit_id') && $errors->any())
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const modal = document.getElementById(@json('editPayrollModal_' . old('_payroll_edit_id')));
+            if (modal) bootstrap.Modal.getOrCreateInstance(modal).show();
+        });
+    </script>
+@endif
 @if(old('_payroll_override_id') && $errors->any())
     <script>
         document.addEventListener('DOMContentLoaded', () => {

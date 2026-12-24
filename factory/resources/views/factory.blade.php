@@ -24,7 +24,7 @@
         @php($navGroups=[
             ['Overview',[['dashboard','Dashboard','bi-grid-1x2']]],
             ['Production',[['products','Products','bi-box-seam'],['orders','Orders','bi-receipt'],['production','Production','bi-gear']]],
-            ['Customers & suppliers',[['customers','Customers','bi-people'],['suppliers','Suppliers','bi-truck']]],
+            ['Customers & suppliers',[['customers','Customers','bi-people'],['suppliers','Suppliers','bi-truck'],['customer-outstanding','Customer Outstanding','bi-wallet2'],['supplier-outstanding','Supplier Outstanding','bi-cash-stack']]],
             ['Finance',[['purchases','Purchases','bi-bag'],['transactions','Payments','bi-cash-coin'],['expenses','Expenses','bi-wallet2'],['reports','Reports','bi-bar-chart']]],
             ['People',[
                 ['employees','Employees','bi-people'],
@@ -49,7 +49,7 @@
         @foreach($navGroups as [$group,$links])
             @php($visibleLinks = collect($links)->filter(fn($item) =>
                 (!in_array($item[0],['users','settings','audit','imports','backup']) || auth()->user()->role==='Administrator / Owner')
-                && (!in_array($item[0],['products','reports','transactions','purchases','expenses','customers','suppliers','departments','payroll','employee-advances','archived-payroll']) || auth()->user()->role!=='Operational Staff')
+                && (!in_array($item[0],['products','reports','transactions','purchases','expenses','customers','suppliers','customer-outstanding','supplier-outstanding','departments','payroll','employee-advances','archived-payroll']) || auth()->user()->role!=='Operational Staff')
                 && (!in_array($item[0],['departments']) || auth()->user()->role!=='Accounts Staff')
             ))
             @if($visibleLinks->isNotEmpty())
@@ -217,6 +217,8 @@
                 @include('dashboard.dashboard')
             @elseif($page==='customers' || $page==='suppliers')
                 @include('parties.customers-suppliers')
+            @elseif($page==='customer-outstanding' || $page==='supplier-outstanding')
+                @include('parties.outstanding')
             @elseif($page==='new-customer' || $page==='new-supplier')
                 @include('parties.new-customer-supplier')
             @elseif($page==='new-purchase')

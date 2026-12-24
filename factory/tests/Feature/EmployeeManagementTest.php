@@ -808,4 +808,128 @@ class EmployeeManagementTest extends TestCase
         $this->assertSame('Fully Repaid', $advance->status);
         $this->assertNull(DB::table('employee_payments')->where('payroll_id', $payroll->id)->value('voided_at'));
     }
+
+    public function test_payroll_generation_skips_cancelled_period_instead_of_violating_unique_constraint(): void
+    {
+        $owner = User::factory()->create(['role' => 'Administrator / Owner']);
+        $this->actingAs($owner);
+        $employee = Employee::create([
+            'employee_code' => 'EMP-CANCELLED-PERIOD',
+            'name' => 'Cancelled Period Employee',
+            'status' => 'active',
+            'pay_type' => 'monthly',
+            'pay_amount' => '1500.00',
+        ]);
+        Payroll::create([
+            'payroll_number' => 'PAY-CANCELLED-PERIOD',
+            'employee_id' => $employee->id,
+            'period_type' => 'monthly',
+            'period_start' => '2026-12-01',
+            'period_end' => '2026-12-31',
+            'basic_pay' => '1500.00',
+            'bonuses' => '0.00',
+            'deductions' => '0.00',
+            'advance_deductions' => '0.00',
+            'net_pay' => '1500.00',
+            'status' => 'Cancelled',
+            'payment_status' => 'Cancelled',
+            'payment_method' => 'Cash',
+            'generated_by' => $owner->id,
+        ]);
+
+        $this->post(route('payroll.generate'), [
+            'employee_id' => (string) $employee->id,
+            'period_type' => 'monthly',
+            'period_start' => '2026-12-01',
+            'period_end' => '2026-12-31',
+        ])->assertRedirect('/?page_name=payroll')
+            ->assertSessionHas('warning', fn (string $message) => str_contains($message, 'Cannot create duplicate payroll for Cancelled Period Employee'));
+
+        $this->assertSame(1, Payroll::where('employee_id', $employee->id)->count());
+    }
+
+    public function test_payroll_generation_requires_amount_when_advance_is_selected(): void
+    {
+        $owner = User::factory()->create(['role' => 'Administrator / Owner']);
+        $this->actingAs($owner);
+        $employee = Employee::create([
+            'employee_code' => 'EMP-ADV-AMOUNT',
+            'name' => 'Advance Amount Employee',
+            'status' => 'active',
+            'pay_type' => 'monthly',
+            'pay_amount' => '1500.00',
+        ]);
+        $advance = EmployeeAdvance::create([
+            'advance_number' => 'ADV-REQUIRED-AMOUNT',
+            'employee_id' => $employee->id,
+            'amount' => '500.00',
+            'total_deducted' => '0.00',
+            'remaining_balance' => '500.00',
+            'advance_date' => '2026-12-01',
+            'status' => 'Outstanding',
+            'created_by' => $owner->id,
+        ]);
+
+        $this->post(route('payroll.generate'), [
+            'employee_id' => (string) $employee->id,
+            'period_type' => 'monthly',
+            'period_start' => '2026-12-01',
+            'period_end' => '2026-12-31',
+            'advance_deductions' => [['advance_id' => $advance->id]],
+        ])->assertSessionHasErrors('advance_deductions.0.amount');
+
+        $this->assertDatabaseMissing('payrolls', ['employee_id' => $employee->id]);
+    }
+
+    public function test_payroll_edit_requires_amount_for_each_selected_advance(): void
+    {
+        $owner = User::factory()->create(['role' => 'Administrator / Owner']);
+        $this->actingAs($owner);
+        $employee = Employee::create([
+            'employee_code' => 'EMP-EDIT-ADV-AMOUNT',
+            'name' => 'Edit Advance Amount Employee',
+            'status' => 'active',
+            'pay_type' => 'monthly',
+            'pay_amount' => '1500.00',
+        ]);
+        $advance = EmployeeAdvance::create([
+            'advance_number' => 'ADV-EDIT-REQUIRED-AMOUNT',
+            'employee_id' => $employee->id,
+            'amount' => '500.00',
+            'total_deducted' => '0.00',
+            'remaining_balance' => '500.00',
+            'advance_date' => '2026-12-01',
+            'status' => 'Outstanding',
+            'created_by' => $owner->id,
+        ]);
+        $payroll = Payroll::create([
+            'payroll_number' => 'PAY-EDIT-ADV-AMOUNT',
+            'employee_id' => $employee->id,
+            'period_type' => 'monthly',
+            'period_start' => '2026-12-01',
+            'period_end' => '2026-12-31',
+            'basic_pay' => '1500.00',
+            'bonuses' => '0.00',
+            'deductions' => '0.00',
+            'advance_deductions' => '0.00',
+            'net_pay' => '1500.00',
+            'status' => 'Generated',
+            'payment_status' => 'Unpaid',
+            'payment_method' => 'Cash',
+            'generated_by' => $owner->id,
+        ]);
+
+        $this->post(route('payroll.edit', $payroll->id), [
+            'basic_pay' => '1500.00',
+            'advance_deductions' => [['advance_id' => $advance->id]],
+        ])->assertSessionHasErrors('advance_deductions.0.amount');
+
+        $this->get('/?page_name=payroll')
+            ->assertOk()
+            ->assertSee('editPayrollModal_' . $payroll->id)
+            ->assertSee('Enter an amount for each selected advance deduction.');
+
+        $this->assertSame('1500.00', (string) $payroll->fresh()->net_pay);
+        $this->assertSame('500.00', (string) $advance->fresh()->remaining_balance);
+    }
 }

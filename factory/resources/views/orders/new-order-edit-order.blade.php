@@ -722,6 +722,11 @@ body.dark-mode .item-heading {
                 </div>
                 <small class="text-secondary item-formula-status d-block mt-1"></small>
                 <small class="text-danger d-none item-formula-error"></small>
+                <div class="row g-2 mt-2">
+                    <div class="col-6"><label class="form-label">Final Nali</label><input class="form-control item-nali-final" type="number" min="0" step="0.000001" name="items[__INDEX__][nali]" placeholder="Enter or use suggestion"></div>
+                    <div class="col-6"><label class="form-label">Final Kat</label><input class="form-control item-kat-final" type="number" min="0" step="0.000001" name="items[__INDEX__][kat]" placeholder="Enter or use suggestion"></div>
+                </div>
+                <small class="text-secondary">Calculated values are suggestions. Final values are saved with this order item.</small>
             </div>
 
             <div>
@@ -1045,6 +1050,8 @@ body.dark-mode .item-heading {
             row.querySelector('.item-qty').value = initialItem.quantity ?? 1;
             row.querySelector('.item-price').value = initialItem.unit_price ?? '';
             row.querySelector('.item-notes').value = initialItem.notes || '';
+            row.querySelector('.item-nali-final').value = initialItem.nali ?? '';
+            row.querySelector('.item-kat-final').value = initialItem.kat ?? '';
             if (initialItem.product_id) {
                 selectProduct(row, {
                     id: initialItem.product_id,
